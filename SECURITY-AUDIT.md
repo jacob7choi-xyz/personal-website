@@ -3,10 +3,10 @@
 Machine-enforced by `scripts/audit-check.mjs` against `.github/audit-allowlist.json`.
 This file carries the reasoning; the allowlist carries the decisions the gate reads.
 
-**Evidence date: 2026-11-08.** One accepted risk exception, expiring
-2026-12-08. Every entry must carry an expiry, because a risk acceptance without
-one becomes a permanent blind spot. On expiry the gate fails until that entry is
-re-reviewed. That is intentional.
+**Evidence date: 2026-12-05.** No accepted risk exceptions; the gate reports
+zero advisories. When an exception is needed, every entry must carry an expiry,
+because a risk acceptance without one becomes a permanent blind spot. On expiry
+the gate fails until that entry is re-reviewed. That is intentional.
 
 ## How to read this
 
@@ -38,32 +38,12 @@ for expiry:
 
 ## Current dispositions
 
-One entry, accepted 2026-11-08, expiring **2026-12-08** (exclusive).
+None, as of 2026-12-05. `.github/audit-allowlist.json` has an empty
+`exceptions` array and `node scripts/audit-check.mjs` reports zero advisories.
 
-An exception is used here only because the dependency graph cannot select a
-patched version. That was checked against every parent's declared range before
-writing the entry, which is the lesson recorded under 2026-09-11 below.
-
-| Advisory | Package | Severity | Why no upgrade | Execution phase | Exploit precondition | Satisfied here? |
-|---|---|---|---|---|---|---|
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.6 | moderate | Patched only in **11.0.1**, a new major; no patched 10.x exists (10.2.6 is the last). Every parent accepts only 10.x: eslint 10.13.0 `^10.2.5` (10.14.0, the newest, `^10.2.6`), `@eslint/config-array` 0.23.5 `^10.2.4`, `@typescript-eslint/typescript-estree` 8.65.0 and 8.72.1 `^10.2.2` | Lint time (file matching) | An attacker-supplied glob pattern, AND `optimizationLevel >= 2`, which turns on the amplifying preprocessing | No. minimatch defaults `optimizationLevel` to 1 (`dist/commonjs/index.js:341`) and none of the three callers sets it (grep of their installed code, 2026-11-08). Patterns come only from developer-authored lint configuration |
-
-Dependency paths, from `npm ls minimatch`: eslint -> minimatch 10.2.6; eslint ->
-`@eslint/config-array` -> minimatch; `eslint-config-next` -> `typescript-eslint`
--> `@typescript-eslint/typescript-estree` -> minimatch. The minimatch 3.1.5 that
-`eslint-plugin-import`, `-jsx-a11y` and `-react` use is outside the affected
-range (`>= 7.0.0, < 11.0.1`).
-
-This is not "irrelevant because dev". Lint executes in CI and on the
-maintainer's machine, so it is supply-chain surface. The honest classification
-is: no identified exploit path under the assumptions above, not request-time
-reachable, lower priority, not zero.
-
-**At expiry, re-check in this order:** an eslint, `@eslint/config-array` or
-typescript-eslint release whose range admits minimatch 11; a patched 10.x
-backport. If neither has landed, re-review against the assumptions and either
-renew with a new date or escalate. Do not renew by editing the date alone.
-Forcing 11 with `overrides` is rejected for now, see below.
+An exception is used only when the dependency graph genuinely cannot select a
+patched version. Check every parent's declared range before writing one, which
+is the lesson recorded under 2026-09-11 below.
 
 `npm audit fix --force` has in the past proposed `eslint-config-next` 14.2.35,
 a major DOWNGRADE of the linter. Do not take it.
@@ -78,6 +58,46 @@ override becomes justified and must then be verified by build and by rendering,
 not merely by a green audit.
 
 ### Resolved since this document was written
+
+**2026-12-05: twelve advisories cleared by in-range updates; the minimatch
+exception removed.** By this date the gate reported 12 distinct advisories, one
+critical, and `next build` on 16.4.3 stopped itself with a `SecurityFatalError`
+from Next's own upgrade check (`next/dist/lib/upgrade/nudge.js`), so no deploy
+could succeed. None needed an exception:
+
+- Next.js, seven moderate (GHSA-7qx7-33qx-rqx2, -f3mh-rxg3-f5g2,
+  -mfr8-8qww-v76h, -pc58-hwjq-p385, -rhh4-g77r-r9qj, -vc7v-qv4w-wrv8,
+  -vvgp-ww4w-46vf), all patched in 16.4.5; `next` and `eslint-config-next`
+  moved together to 16.4.6. Preconditions checked against the code on this
+  date: no `use cache`, `unstable_cache` or Cache Components; no edge runtime,
+  middleware/proxy, Server Actions or cookie handling; no `remotePatterns`, no
+  `dangerouslyAllowSVG` and no SVG under `public/`; hosted on Vercel, not
+  self-hosted. So no identified exploit path under these assumptions; patched
+  regardless.
+- `cross-spawn` GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and
+  GHSA-w3gc-668g-rf8f (high), all Windows-only command or argument injection.
+  Its only path is `eslint`, whose `^7.0.6` admits the patched 7.1.x; 7.0.6 ->
+  7.1.2. Lint time only, but critical is never exceptable, and it was fixable in
+  range.
+- `minimatch` GHSA-g3hv-75wg-m249 (the exception accepted 2026-11-08) and
+  GHSA-c859-jr93-m5j4 (new), patched in 11.0.1 and 11.0.8. eslint 10.16.0,
+  `@eslint/config-array` 0.23.7 and `@typescript-eslint/typescript-estree`
+  8.74.0 now declare `^11`, so eslint moved to 10.16.0 and `typescript-eslint` to
+  8.74.0 (within `eslint-config-next`'s `^8.56.0`). `npm ls minimatch` then
+  shows only 11.0.10 and 3.1.5, which is outside both affected ranges. The
+  exception was deleted. Because minimatch decides which files lint reads, the
+  linted file list was compared before and after (23 files, identical), the
+  enabled rule count (62 before and after), and one planted violation each in
+  `src/` and `scripts/` was caught. minimatch 11.0.10 brings one new package,
+  `@isaacs/nonrecursive-glob-match` 1.1.0: published by minimatch's author
+  (`isaacs`), BlueOak-1.0.0 like minimatch, no dependencies, no install
+  scripts, first published 2026-10-26; its npm record lists no repository URL.
+  `npm audit signatures` verified all 367 installed packages; its shipped code
+  uses no child processes, network, filesystem or eval (grep of `dist/`). The
+  2026-11-08 exception had been accepted because no patched 10.x was selectable
+  and minimatch defaults `optimizationLevel` to 1 with no caller raising it.
+
+Advisory identities went from 12 to zero, with none new.
 
 **2026-10-29: GHSA-mrhx-c7xc-m3w5 (`zod`) cleared by an in-range update, and
 the `braces` exception removed after GitHub withdrew its advisory.** Both
