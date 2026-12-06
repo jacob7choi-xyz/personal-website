@@ -2,6 +2,7 @@
 
 import { LazyMotion, domAnimation, m, useReducedMotion } from "framer-motion";
 import Image from "next/image";
+import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { FaGithub, FaLinkedinIn, FaXTwitter, FaInstagram, FaYoutube } from "react-icons/fa6";
 
@@ -17,6 +18,8 @@ import {
   awards,
   socialLinks,
   personalInfo,
+  postsByDate,
+  formatPostDate,
   type SocialName,
 } from "@/constants";
 
@@ -30,7 +33,13 @@ const SOCIALS: Record<SocialName, { icon: React.ReactNode; color: string }> = {
   YouTube: { icon: <FaYoutube />, color: "#FF3D3D" },
 };
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
+
+/* Writing appears only once there is a post, so it never renders a heading over
+   nothing. Sections after it take their numeral from this offset, keeping the
+   numbering continuous either way. */
+const HAS_WRITING = postsByDate.length > 0;
+const AFTER_WRITING = HAS_WRITING ? 1 : 0;
 
 const rule = "1px solid var(--rule-soft)";
 
@@ -441,8 +450,30 @@ function Page({ initialYear }: { initialYear: number }) {
         </div>
       </Section>
 
+      {/* ------------------------------------------------------- Writing */}
+      {HAS_WRITING && (
+        <Section num={ROMAN[2]} label="Writing">
+          <ul>
+            {postsByDate.map((p) => (
+              <li key={p.slug} style={{ borderBottom: rule }}>
+                <Link href={`/writing/${p.slug}`} className={`${ROW} title-link focus-ring`}>
+                  <span className="serif item-title">{p.title}</span>
+                  <time
+                    dateTime={p.date}
+                    className="mono meta sm:shrink-0 sm:text-right"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {formatPostDate(p.date)}
+                  </time>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {/* ----------------------------------------------------- Past Life */}
-      <Section num={ROMAN[2]} label="Past Life">
+      <Section num={ROMAN[2 + AFTER_WRITING]} label="Past Life">
         <ul>
           {pastExperience.map((e) => (
             <li
@@ -475,7 +506,7 @@ function Page({ initialYear }: { initialYear: number }) {
       </Section>
 
       {/* ------------------------------------------ Honors & Credentials */}
-      <Section num={ROMAN[3]} label="Honors & Credentials">
+      <Section num={ROMAN[3 + AFTER_WRITING]} label="Honors & Credentials">
         <ul>
           {certifications.map((c) => (
             <li
@@ -520,7 +551,7 @@ function Page({ initialYear }: { initialYear: number }) {
           as performance), and it has to stay distinguishable from section IV,
           "Honors & Credentials". Synonyms of "honors" such as "Achievements"
           fail the second test. */}
-      <Section num={ROMAN[4]} label="Beyond Work">
+      <Section num={ROMAN[4 + AFTER_WRITING]} label="Beyond Work">
         <div>
           {achievementGroups.map((group) => (
             <div key={group.id} className={ROW_Y} style={{ borderBottom: rule }}>
@@ -543,7 +574,7 @@ function Page({ initialYear }: { initialYear: number }) {
       </Section>
 
       {/* ------------------------------------------------------- Contact */}
-      <Section num={ROMAN[5]} label="Contact">
+      <Section num={ROMAN[5 + AFTER_WRITING]} label="Contact">
         {/* pt-5 matches the ROW_Y top padding every other section opens with,
             so the gap under each section heading is the same 28px everywhere. */}
         <p

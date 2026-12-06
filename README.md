@@ -15,7 +15,7 @@
 
 ## About
 
-A single scrolling page, editorial and content first, built around one idea: AI engineer and musician as the same person. Building an AI tumor board system at The Jackson Laboratory. Admitted to Juilliard for viola.
+A single scrolling page with a small writing section, editorial and content first, built around one idea: AI engineer and musician as the same person. Building an AI tumor board system at The Jackson Laboratory. Admitted to Juilliard for viola.
 
 Six numbered sections after the hero. No slideshow, no dashboard, no filler.
 
@@ -120,8 +120,8 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px
-└── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; post pages render
+└── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files)
 src/
 ├── app/
 │   ├── layout.tsx              # Root layout, metadata, canonical, no-JS and print fallbacks, Speed Insights
@@ -131,7 +131,10 @@ src/
 │   ├── favicon.ico             # 16, 32 and 48px; Next serves it at /favicon.ico and links it
 │   ├── opengraph-image.tsx     # Link preview card, generated at build time (colours hand copied from globals.css, except the sweep)
 │   ├── robots.ts               # Generates /robots.txt
-│   ├── sitemap.ts              # Generates /sitemap.xml
+│   ├── sitemap.ts              # Generates /sitemap.xml (home page and every post)
+│   ├── writing/
+│   │   ├── [slug]/page.tsx     # One post, prerendered at build; only listed slugs exist
+│   │   └── feed.xml/route.ts   # RSS feed, generated once at build (force-static)
 │   └── globals.css             # Design tokens, component classes, a11y and print
 ├── assets/
 │   ├── Fraunces-Display600.ttf # Static instance for the preview card, committed with its OFL licence
@@ -141,6 +144,9 @@ src/
 ├── components/
 │   └── Global/
 │       └── SignatureMark.tsx   # Self drawing footer signature
+├── content/
+│   └── posts/                  # Post bodies as MDX, plus index.ts naming each one
+├── mdx-components.tsx          # How post bodies render; links must be https or on-site
 ├── lib/
 │   ├── annotated-text.ts       # Compiles bio prose plus annotations into typed segments
 │   ├── annotated-text.test.ts  # Direct tests for that compiler
@@ -149,6 +155,7 @@ src/
     ├── index.ts                # Barrel exports
     ├── socials.ts              # personalInfo, socialLinks, bio prose and its annotations
     ├── experience.ts           # currentExperience, pastExperience, achievementGroups, projects, certifications, awards
+    ├── posts.ts                # Each post's slug, title, date and summary
     └── signature.ts            # Generated signature paths, do not hand edit
 ```
 
@@ -164,6 +171,23 @@ a component. Each annotated phrase must appear exactly once, ranges may not
 overlap, links must be real `https` URLs, and accents come from a closed
 vocabulary. Reword an annotated phrase without updating its annotation and the
 build fails naming the phrase, instead of silently dropping the highlight.
+
+## Writing
+
+Posts live at `/writing/<slug>` and are listed in a Writing section on the home
+page, which only appears once there is a post. Each post is three small pieces,
+and `npm run validate:content` fails if they disagree:
+
+1. `src/constants/posts.ts`: its slug, title, date (YYYY-MM-DD) and summary.
+2. `src/content/posts/<slug>.mdx`: the body, starting at `##` headings (the
+   title comes from `posts.ts`).
+3. One line in `src/content/posts/index.ts` importing that file.
+
+Bodies are compiled to React components at build time by `@next/mdx`, so no post
+reaches the page as an HTML string. A link in a post must be `https`, a path on
+this site or an in-page anchor; anything else fails the build. Each post gets its
+own title, description, canonical URL and link preview, an entry in
+`sitemap.xml`, and an item in the RSS feed at `/writing/feed.xml`.
 
 ## Signature
 

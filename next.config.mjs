@@ -1,7 +1,10 @@
+import createMDX from "@next/mdx";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   /* Hardening headers on every response. The site is static with no user input,
-     forms or third-party scripts, so none of these closes a known exploit path;
+     forms or third-party scripts (posts are developer-authored MDX compiled at
+     build time), so none of these closes a known exploit path;
      they narrow what a future mistake could expose. A full script-restricting
      CSP is deliberately absent: Next inlines its own scripts, so it would need
      a nonce or hash strategy, and a wrong policy can stop the page rendering. The CSP below only
@@ -23,4 +26,12 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+/* Writing: posts in src/content/posts/*.mdx are imported by
+   src/app/writing/[slug]/page.tsx and compiled to React components at build
+   time, so no post is ever handed to the page as an HTML string. No remark or
+   rehype plugins: under Turbopack they must be passed by name, and none is
+   needed yet. pageExtensions is left at its default on purpose, so an .mdx file
+   can never become a route by being placed under src/app. */
+const withMDX = createMDX({});
+
+export default withMDX(nextConfig);

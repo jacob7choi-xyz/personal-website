@@ -195,6 +195,38 @@ async function openPage(devtoolsPort) {
   return { send, evaluate, consoleLines, close };
 }
 
+/* Content wider than the width under test. Two ways this site can hide it,
+   both found 2026-12-05 when a planted 100-character word overflowed a post at
+   320px and earlier versions of this check passed:
+   - globals.css sets overflow-x: hidden on body, so wide content is clipped (cut
+     off for the visitor) instead of widening the document;
+   - under mobile emulation the layout viewport grows to fit wide content (the
+     word widened it to 961px), so comparing against innerWidth compares the
+     page with itself.
+   So this compares against W, the width the case asked for, and also flags any
+   element whose content is wider than its own box (text spilling out of a
+   paragraph does not move the paragraph's edge). Deliberate scroll boxes (a
+   code block with overflow-x: auto) and their contents are skipped. */
+const OVERFLOW_FN = `(W) => {
+  const boxed = (el) => ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(el).overflowX);
+  const inBox = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (boxed(a)) return true;
+    return false;
+  };
+  const name = (el) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(' ')[0] : '');
+  const out = [];
+  if (innerWidth > W + 1) out.push('layout viewport widened to ' + innerWidth + 'px');
+  for (const el of document.body.querySelectorAll('*')) {
+    if (out.length >= 4) break;
+    if (boxed(el) || inBox(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (r.right > W + 1) out.push(name(el) + ' ends at ' + Math.round(r.right) + 'px');
+    else if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.push(name(el) + ' content ' + el.scrollWidth + 'px in a ' + el.clientWidth + 'px box');
+  }
+  return out;
+}`;
+
 /* Runs in the page. Reads computed values, so it measures what a visitor
    actually sees rather than what the markup intends. */
 const PROBE = `(() => {
@@ -221,7 +253,6 @@ const PROBE = `(() => {
     waveOpacity: opacity(wave),
     waveDrawn: dash === 'none' || dash === '1px, 1px',
     wrapped,
-    overflowX: document.documentElement.scrollWidth > innerWidth,
   };
 })()`;
 
@@ -254,6 +285,7 @@ async function runCase(devtoolsPort, { motion, width }) {
     })()`);
   }
   const r = await page.evaluate(PROBE);
+  r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
   await page.close();
 
   const problems = [];
@@ -273,7 +305,7 @@ async function runCase(devtoolsPort, { motion, width }) {
      the component must turn the transitions off. */
   if (motion === "reduce" && !r.sigInstant) problems.push("signature still transitions under reduced motion");
   if (r.wrapped.length) problems.push(`wraps onto a second line: ${JSON.stringify(r.wrapped)}`);
-  if (r.overflowX) problems.push("horizontal overflow");
+  if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
 
@@ -296,10 +328,62 @@ let allOk = true;
 for (const c of CASES) {
   allOk = (await runCase(devtoolsPort, c)) && allOk;
 }
+
+/* Post pages (/writing/<slug>). They carry no animation, so the risk is not a
+   hidden reveal but a broken layout: the title and body must render, nothing
+   may overflow at the narrowest width, and the console must stay clean, with
+   JavaScript off and on. Posts are discovered from the built sitemap, the same
+   list search engines get, and the first one listed is checked. With no posts
+   this says so explicitly instead of passing silently. */
+const POST_PROBE = `(() => {
+  const h1 = document.querySelectorAll('h1');
+  const body = document.querySelector('.post-body');
+  return {
+    h1s: h1.length,
+    titleVisible: h1.length === 1 && h1[0].getBoundingClientRect().height > 0 && Number(getComputedStyle(h1[0]).opacity) === 1,
+    bodyBlocks: body ? body.children.length : 0,
+  };
+})()`;
+
+async function runPostCase(devtoolsPort, path, { motion, width }) {
+  const label = `post ${path} ${motion} @ ${width}px`;
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
+  if (motion === "nojs") await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+  await page.send("Page.navigate", { url: `${BASE}${path.slice(1)}` });
+  await sleep(2500);
+  const r = await page.evaluate(POST_PROBE);
+  r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
+  await page.close();
+  const problems = [];
+  if (r.h1s !== 1 || !r.titleVisible) problems.push(`title not rendered once and visible (h1 count ${r.h1s})`);
+  if (r.bodyBlocks === 0) problems.push("post body rendered nothing");
+  if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
+  const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
+  if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} ${label}: ${r.bodyBlocks} body block(s)`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
+const sitemap = await (await fetch(`${BASE}sitemap.xml`)).text();
+const postPaths = [...sitemap.matchAll(/<loc>https:\/\/www\.jacobjchoi\.com(\/writing\/[a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
+let postCases = 0;
+if (postPaths.length === 0) {
+  console.log("  --   post pages: none in the sitemap, so no post case ran");
+} else {
+  for (const c of [{ motion: "nojs", width: 320 }, { motion: "js", width: 1440 }]) {
+    allOk = (await runPostCase(devtoolsPort, postPaths[0], c)) && allOk;
+    postCases++;
+  }
+}
+
 cleanup();
 if (!allOk) {
   console.error("check-render: FAIL");
   process.exit(1);
 }
-console.log(`check-render: PASS (${CASES.length} cases)`);
+console.log(`check-render: PASS (${CASES.length} home cases, ${postCases} post cases)`);
 process.exit(0);

@@ -32,6 +32,10 @@ import {
   projects,
 } from "@/constants/experience";
 import { personalInfo, socialLinks } from "@/constants/socials";
+import { posts, SLUG_PATTERN } from "@/constants/posts";
+import { postBodies } from "@/content/posts";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { parseHttpsUrl } from "@/lib/annotated-text";
 
 let failed = false;
@@ -100,6 +104,33 @@ try {
     }
   }
   console.log(`  ok  ${projects.length} project tech list(s) split cleanly`);
+
+  /* Posts. The slug becomes a URL and part of a file path at build time, so it
+     is held to SLUG_PATTERN; the list and the body files must match in both
+     directions (a listed post with no body fails the build, and a body with no
+     entry would silently never be published). An empty list is allowed: the
+     Writing section simply does not render. */
+  const seen = new Set<string>();
+  for (const p of posts) {
+    if (!SLUG_PATTERN.test(p.slug)) throw new Error(`post slug "${p.slug}" does not match ${SLUG_PATTERN}`);
+    if (seen.has(p.slug)) throw new Error(`post slug "${p.slug}" is listed twice`);
+    seen.add(p.slug);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new Error(`post "${p.slug}": date "${p.date}" is not YYYY-MM-DD`);
+    const [y, m, d] = p.date.split("-").map(Number);
+    const parsed = new Date(Date.UTC(y, m - 1, d));
+    if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() !== m - 1 || parsed.getUTCDate() !== d) {
+      throw new Error(`post "${p.slug}": date "${p.date}" is not a real date`);
+    }
+    if (p.title.trim() === "" || p.summary.trim() === "") throw new Error(`post "${p.slug}" has an empty title or summary`);
+  }
+  const dir = path.join(process.cwd(), "src", "content", "posts");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".mdx")).map((f) => f.slice(0, -".mdx".length));
+  for (const slug of seen) if (!files.includes(slug)) throw new Error(`post "${slug}" is listed but src/content/posts/${slug}.mdx does not exist`);
+  for (const f of files) if (!seen.has(f)) throw new Error(`src/content/posts/${f}.mdx exists but is not listed in posts.ts`);
+  const bodies = Object.keys(postBodies);
+  for (const slug of seen) if (!bodies.includes(slug)) throw new Error(`post "${slug}" has no entry in src/content/posts/index.ts`);
+  for (const b of bodies) if (!seen.has(b)) throw new Error(`src/content/posts/index.ts imports "${b}", which is not listed in posts.ts`);
+  console.log(`  ok  ${posts.length} post(s): slugs, dates, body files and body imports agree`);
 } catch (e) {
   failed = true;
   console.error("validate-content: FAIL");
