@@ -15,7 +15,7 @@
 
 ## About
 
-A single scrolling page with a small writing section, editorial and content first, built around one idea: AI engineer and musician as the same person. Building an AI tumor board system at The Jackson Laboratory. Admitted to Juilliard for viola.
+A single scrolling page with a small posts section, editorial and content first, built around one idea: AI engineer and musician as the same person. Building an AI tumor board system at The Jackson Laboratory. Admitted to Juilliard for viola.
 
 Six numbered sections after the hero. No slideshow, no dashboard, no filler.
 
@@ -120,7 +120,7 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; post pages render
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen; post pages render
 └── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files)
 src/
 ├── app/
@@ -132,7 +132,7 @@ src/
 │   ├── opengraph-image.tsx     # Link preview card, generated at build time (colours hand copied from globals.css, except the sweep)
 │   ├── robots.ts               # Generates /robots.txt
 │   ├── sitemap.ts              # Generates /sitemap.xml (home page and every post)
-│   ├── writing/
+│   ├── posts/
 │   │   ├── [slug]/page.tsx     # One post, prerendered at build; only listed slugs exist
 │   │   └── feed.xml/route.ts   # RSS feed, generated once at build (force-static)
 │   └── globals.css             # Design tokens, component classes, a11y and print
@@ -143,7 +143,8 @@ src/
 │   └── Geist-OFL.txt
 ├── components/
 │   └── Global/
-│       └── SignatureMark.tsx   # Self drawing footer signature
+│       ├── SignatureMark.tsx   # Self drawing footer signature
+│       └── SiteHeader.tsx      # Site bar: name, About/Work/Posts/Contact, a native <details> menu on phones
 ├── content/
 │   └── posts/                  # Post bodies as MDX, plus index.ts naming each one
 ├── mdx-components.tsx          # How post bodies render; links must be https or on-site
@@ -172,9 +173,9 @@ overlap, links must be real `https` URLs, and accents come from a closed
 vocabulary. Reword an annotated phrase without updating its annotation and the
 build fails naming the phrase, instead of silently dropping the highlight.
 
-## Writing
+## Posts
 
-Posts live at `/writing/<slug>` and are listed in a Writing section on the home
+Posts live at `/posts/<slug>` and are listed in a Posts section on the home
 page, which only appears once there is a post. Each post is three small pieces,
 and `npm run validate:content` fails if they disagree:
 
@@ -187,7 +188,7 @@ Bodies are compiled to React components at build time by `@next/mdx`, so no post
 reaches the page as an HTML string. A link in a post must be `https`, a path on
 this site or an in-page anchor; anything else fails the build. Each post gets its
 own title, description, canonical URL and link preview, an entry in
-`sitemap.xml`, and an item in the RSS feed at `/writing/feed.xml`.
+`sitemap.xml`, and an item in the RSS feed at `/posts/feed.xml`.
 
 ## Signature
 

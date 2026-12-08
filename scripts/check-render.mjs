@@ -231,7 +231,11 @@ const OVERFLOW_FN = `(W) => {
    actually sees rather than what the markup intends. */
 const PROBE = `(() => {
   const opacity = (el) => (el ? Number(getComputedStyle(el).opacity) : -1);
-  const hero = [...document.querySelectorAll('header > div')].map(opacity);
+  // The hero is main's own header; the site bar is a separate header outside main.
+  const hero = [...document.querySelectorAll('main > header > div')].map(opacity);
+  // Every site-bar link must land on an id that exists on this page.
+  const navLinks = [...document.querySelectorAll('body > header a[href^="/#"]')];
+  const navMissing = navLinks.map((a) => a.getAttribute('href').slice(2)).filter((id) => !document.getElementById(id));
   // Each section is [Reveal(heading), Reveal(body)]; both must end visible.
   const sections = [...document.querySelectorAll('section')].map((s) => Math.min(opacity(s.children[0]), opacity(s.children[1])));
   // Rendered lines of text: height over line height, rounded.
@@ -253,6 +257,8 @@ const PROBE = `(() => {
     waveOpacity: opacity(wave),
     waveDrawn: dash === 'none' || dash === '1px, 1px',
     wrapped,
+    navLinks: navLinks.length,
+    navMissing: [...new Set(navMissing)],
   };
 })()`;
 
@@ -286,6 +292,20 @@ async function runCase(devtoolsPort, { motion, width }) {
   }
   const r = await page.evaluate(PROBE);
   r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
+  /* The phone menu, opened: its panel hangs over the page, so it can only be
+     checked for overflow while open. Opened by setting the attribute, which is
+     what a tap does to a <details>, and works with page scripts off. */
+  if (width < 768 && !print) {
+    r.menu = await page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      if (!d) return { found: false };
+      d.open = true;
+      const links = [...d.querySelectorAll('nav a')].filter((a) => a.getBoundingClientRect().height > 0);
+      const overflow = (${OVERFLOW_FN})(${width});
+      d.open = false;
+      return { found: true, links: links.length, overflow };
+    })()`);
+  }
   await page.close();
 
   const problems = [];
@@ -306,6 +326,10 @@ async function runCase(devtoolsPort, { motion, width }) {
   if (motion === "reduce" && !r.sigInstant) problems.push("signature still transitions under reduced motion");
   if (r.wrapped.length) problems.push(`wraps onto a second line: ${JSON.stringify(r.wrapped)}`);
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
+  if (r.navLinks === 0) problems.push("no site bar links found");
+  if (r.navMissing.length) problems.push(`site bar links point at ids not on the page: ${JSON.stringify(r.navMissing)}`);
+  if (r.menu && (!r.menu.found || r.menu.links === 0)) problems.push(`phone menu missing or empty when open: ${JSON.stringify(r.menu)}`);
+  if (r.menu?.overflow?.length) problems.push(`open phone menu past the right edge: ${JSON.stringify(r.menu.overflow)}`);
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
 
@@ -329,7 +353,7 @@ for (const c of CASES) {
   allOk = (await runCase(devtoolsPort, c)) && allOk;
 }
 
-/* Post pages (/writing/<slug>). They carry no animation, so the risk is not a
+/* Post pages (/posts/<slug>). They carry no animation, so the risk is not a
    hidden reveal but a broken layout: the title and body must render, nothing
    may overflow at the narrowest width, and the console must stay clean, with
    JavaScript off and on. Posts are discovered from the built sitemap, the same
@@ -369,7 +393,7 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
 }
 
 const sitemap = await (await fetch(`${BASE}sitemap.xml`)).text();
-const postPaths = [...sitemap.matchAll(/<loc>https:\/\/www\.jacobjchoi\.com(\/writing\/[a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
+const postPaths = [...sitemap.matchAll(/<loc>https:\/\/www\.jacobjchoi\.com(\/posts\/[a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
 let postCases = 0;
 if (postPaths.length === 0) {
   console.log("  --   post pages: none in the sitemap, so no post case ran");

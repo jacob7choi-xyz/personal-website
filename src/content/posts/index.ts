@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
    loaded, and an empty list still builds, where a template import with no
    matching file fails the build.
 
-   Server-only: imported by src/app/writing/[slug]/page.tsx, never by the
+   Server-only: imported by src/app/posts/[slug]/page.tsx, never by the
    client home page, so MDX output never reaches the home page bundle.
 
    To publish a post: add src/content/posts/<slug>.mdx, add its entry to

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import SiteHeader from "@/components/Global/SiteHeader";
+import { posts } from "@/constants";
 import { fraunces, geist, geistMono } from "./fonts";
 import "./globals.css";
 
@@ -58,6 +60,7 @@ export default function RootLayout({
         <style media="print">{END_STATE}</style>
       </head>
       <body>
+        <SiteHeader showPosts={posts.length > 0} />
         {children}
         <SpeedInsights />
       </body>

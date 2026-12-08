@@ -1,9 +1,9 @@
-/* Writing. Each post's details live here; its body is
+/* Posts. Each post's details live here; its body is
    src/content/posts/<slug>.mdx. Listing is driven by this array, so a post is
    published by adding an entry, and a body file with no entry is never built.
    `npm run validate:content` fails if the two disagree in either direction.
 
-   `slug` becomes both the URL (/writing/<slug>) and part of a file path at
+   `slug` becomes both the URL (/posts/<slug>) and part of a file path at
    build time, so it is restricted to lowercase letters, digits and single
    hyphens (SLUG_PATTERN, also enforced by validate-content). */
 

@@ -1,6 +1,6 @@
 import { postsByDate } from "@/constants";
 
-/* /writing/feed.xml, an RSS 2.0 feed of the posts. force-static makes Next
+/* /posts/feed.xml, an RSS 2.0 feed of the posts. force-static makes Next
    generate it once at build time and serve it as a static file; it reads only
    posts.ts and never the request.
 
@@ -33,7 +33,7 @@ function rfc822(date: string): string {
 export function GET() {
   const items = postsByDate
     .map((p) => {
-      const url = `${SITE}/writing/${p.slug}`;
+      const url = `${SITE}/posts/${p.slug}`;
       return [
         "    <item>",
         `      <title>${escapeXml(p.title)}</title>`,
@@ -51,10 +51,10 @@ export function GET() {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
     "  <channel>",
-    "    <title>Jacob J. Choi, Writing</title>",
+    "    <title>Jacob J. Choi, Posts</title>",
     `    <link>${SITE}/</link>`,
-    `    <atom:link href="${SITE}/writing/feed.xml" rel="self" type="application/rss+xml"/>`,
-    "    <description>Writing by Jacob J. Choi.</description>",
+    `    <atom:link href="${SITE}/posts/feed.xml" rel="self" type="application/rss+xml"/>`,
+    "    <description>Posts by Jacob J. Choi.</description>",
     "    <language>en</language>",
     latest ? `    <lastBuildDate>${rfc822(latest.date)}</lastBuildDate>` : "",
     items,

@@ -10,7 +10,7 @@ import { postBodies } from "@/content/posts";
    purpose: every reveal on the home page needs its no-JS, reduced-motion and
    print fallbacks (see layout.tsx), and a post page has nothing to reveal.
 
-   Only slugs listed in posts.ts are built, and any other /writing/<x> is a
+   Only slugs listed in posts.ts are built, and any other /posts/<x> is a
    404 (dynamicParams = false), so a request can never choose which file is
    read. The pattern check below is a second guard on the same rule. */
 
@@ -42,11 +42,11 @@ function readingMinutes(slug: string): number {
    the home page. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const post = load((await params).slug);
-  const url = `${SITE}/writing/${post.slug}`;
+  const url = `${SITE}/posts/${post.slug}`;
   return {
     title: `${post.title}, Jacob J. Choi`,
     description: post.summary,
-    alternates: { canonical: `/writing/${post.slug}` },
+    alternates: { canonical: `/posts/${post.slug}` },
     openGraph: {
       title: post.title,
       description: post.summary,
@@ -71,12 +71,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const minutes = readingMinutes(post.slug);
 
   return (
-    <main className="mx-auto max-w-3xl px-6 md:px-8 py-16 md:py-24">
-      <Link href="/" className="mono meta ink-link" style={{ color: "var(--text-tertiary)" }}>
-        Jacob J. Choi
-      </Link>
-
-      <article className="mt-10">
+    <main className="mx-auto max-w-3xl px-6 md:px-8 pt-12 md:pt-16 pb-16 md:pb-24">
+      <article>
         <h1 className="serif text-3xl md:text-4xl leading-tight" style={{ color: "var(--text-primary)" }}>
           {post.title}
         </h1>
@@ -95,7 +91,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <Link href="/" className="ink-link">
           Home
         </Link>
-        <a href="/writing/feed.xml" className="ink-link">
+        <a href="/posts/feed.xml" className="ink-link">
           RSS
         </a>
       </footer>

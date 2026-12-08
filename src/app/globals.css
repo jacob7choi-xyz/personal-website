@@ -222,7 +222,56 @@ body {
   }
 }
 
-/* Writing: a post body, rendered from MDX through src/mdx-components.tsx.
+/* Site bar (src/components/Global/SiteHeader.tsx). The name is Geist 500,
+   the weight the hero name already loads, set in capitals; the links use the
+   mono meta role. The phone menu is a native <details>, so its marker is
+   removed both ways: list-style for the standard ::marker and the WebKit
+   pseudo-element for Safari. The open panel hangs under "Menu", aligned to
+   its right edge, over the page rather than pushing it down. */
+.site-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nav-link {
+  color: var(--text-secondary);
+  transition: color 0.2s ease;
+}
+.nav-link:hover,
+.nav-link:focus-visible,
+.site-menu[open] > summary {
+  color: var(--violet);
+}
+.site-menu {
+  position: relative;
+}
+.site-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.site-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.site-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.75rem);
+  z-index: 20;
+  min-width: 9rem;
+  padding: 0.5rem 0;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+}
+.site-menu-panel a {
+  display: block;
+  padding: 0.5rem 1rem;
+}
+
+/* Posts: a post body, rendered from MDX through src/mdx-components.tsx.
    Built from the same roles as the home page (Geist body, Fraunces headings,
    Geist Mono for code) at one reading measure. Unlayered like the rules below,
    so a utility on the same element would lose to these. */
@@ -316,6 +365,11 @@ body {
 }
 
 @media print {
+  /* The site bar's links do nothing on paper; the name stays. */
+  .site-nav,
+  .site-menu {
+    display: none !important;
+  }
   /* Dark-theme text tokens are light, so on paper they printed faint (the
      lead paragraph at 1.2:1). Text colours come from these tokens, mostly via
      inline styles, so overriding the tokens reaches all of it. Accents keep

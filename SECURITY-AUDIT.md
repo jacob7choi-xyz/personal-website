@@ -31,7 +31,7 @@ for expiry:
   and nothing that runs per request. All content is developer-authored:
   constants, plus posts written as MDX in `src/content/posts/` and compiled to
   React at build time (since 2026-12-05). The one route handler,
-  `/writing/feed.xml`, is `force-static`: Next generates it once at build and
+  `/posts/feed.xml`, is `force-static`: Next generates it once at build and
   serves it as a static file, and it reads no request data.
 - No user-supplied or third-party CSS. Only first-party CSS, processed at build.
 - `next.config.mjs` declares no `remotePatterns`, so `next/image` cannot be

@@ -4,7 +4,7 @@ import { posts } from "@/constants";
 /**
  * Generates /sitemap.xml at build time.
  *
- * The home page, plus one entry per post (/writing/<slug>). The numbered
+ * The home page, plus one entry per post (/posts/<slug>). The numbered
  * sections are anchors within the home page, not routes, and listing fragments
  * would misrepresent the structure. Posts use their publication date as
  * lastModified, which is accurate for a post nobody has edited since. Do not
@@ -31,7 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     ...posts.map((p) => ({
-      url: `https://www.jacobjchoi.com/writing/${p.slug}`,
+      url: `https://www.jacobjchoi.com/posts/${p.slug}`,
       lastModified: new Date(`${p.date}T12:00:00Z`),
       changeFrequency: "yearly" as const,
       priority: 0.7,

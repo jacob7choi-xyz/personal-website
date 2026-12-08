@@ -26,8 +26,8 @@ const nextConfig = {
   },
 };
 
-/* Writing: posts in src/content/posts/*.mdx are imported by
-   src/app/writing/[slug]/page.tsx and compiled to React components at build
+/* Posts: src/content/posts/*.mdx are imported by
+   src/app/posts/[slug]/page.tsx and compiled to React components at build
    time, so no post is ever handed to the page as an HTML string. No remark or
    rehype plugins: under Turbopack they must be passed by name, and none is
    needed yet. pageExtensions is left at its default on purpose, so an .mdx file

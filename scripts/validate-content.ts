@@ -109,7 +109,7 @@ try {
      is held to SLUG_PATTERN; the list and the body files must match in both
      directions (a listed post with no body fails the build, and a body with no
      entry would silently never be published). An empty list is allowed: the
-     Writing section simply does not render. */
+     Posts section simply does not render. */
   const seen = new Set<string>();
   for (const p of posts) {
     if (!SLUG_PATTERN.test(p.slug)) throw new Error(`post slug "${p.slug}" does not match ${SLUG_PATTERN}`);
