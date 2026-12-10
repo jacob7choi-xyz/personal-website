@@ -1,6 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import { SITE_URL } from "@/constants";
-import { parseHttpsUrl } from "@/lib/annotated-text";
+import { AnnotationError, parseHttpsUrl } from "@/lib/annotated-text";
 
 /* How post bodies render. Required by @next/mdx in the App Router; it maps
    markdown elements to the site's typographic roles (globals.css) so a post
@@ -41,8 +41,21 @@ function PostLink({ href, children }: { href?: string; children?: React.ReactNod
       </a>
     );
   }
+  let external: string;
+  try {
+    external = parseHttpsUrl(href, href);
+  } catch (e) {
+    /* Same rule as the bio, but the build error should name a post link. */
+    if (e instanceof AnnotationError) {
+      throw new Error(
+        `post link "${href}" must be an https URL with no credentials, a path starting with "/", or an anchor starting with "#"`,
+        { cause: e }
+      );
+    }
+    throw e;
+  }
   return (
-    <a className="ink-link" href={parseHttpsUrl(href, "post body")} target="_blank" rel="noopener noreferrer">
+    <a className="ink-link" href={external} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );

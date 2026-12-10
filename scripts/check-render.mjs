@@ -262,6 +262,66 @@ const PROBE = `(() => {
   };
 })()`;
 
+/* A real key press, sent through the browser's input pipeline, so default
+   actions such as Tab moving focus happen as they would for a visitor. */
+async function pressKey(page, key, keyCode) {
+  const base = { key, code: key, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+  await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  await sleep(150);
+}
+
+/* Keyboard behaviour of the open phone menu. Each check first proves its own
+   setup (the link really had focus, Tab really moved focus out) so a broken
+   harness reports itself instead of passing or failing for the wrong reason. */
+async function checkMenuKeyboard(page) {
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const openAndFocus = (which) =>
+    page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      if (!d) return false;
+      d.open = true;
+      const links = [...d.querySelectorAll('nav a')];
+      const a = links[${which === "last" ? "links.length - 1" : "0"}];
+      if (!a) return false;
+      a.focus();
+      return document.activeElement === a;
+    })()`);
+  const state = () =>
+    page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      return {
+        open: d.open,
+        focusInside: d.contains(document.activeElement),
+        onSummary: document.activeElement === d.querySelector('summary'),
+      };
+    })()`);
+
+  const escape = { setup: await openAndFocus("first") };
+  if (escape.setup) {
+    await pressKey(page, "Escape", 27);
+    Object.assign(escape, await state());
+  }
+  const tab = { setup: await openAndFocus("last") };
+  if (tab.setup) {
+    await pressKey(page, "Tab", 9);
+    Object.assign(tab, await state());
+  }
+  await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = false; return true; })()`);
+  return { escape, tab };
+}
+
+/* Navigation landmarks a screen reader would list. The bar has two <nav>s
+   (desktop row, phone menu), both labelled "Site"; that is only correct while
+   at most one of them is exposed at a time. Expected: 1 at md and up; below md,
+   0 while the menu is closed (its links are behind the Menu button) and 1 once
+   it is open. */
+async function countNavLandmarks(page) {
+  await page.send("Accessibility.enable");
+  const res = await page.send("Accessibility.getFullAXTree");
+  return (res.result?.nodes ?? []).filter((n) => !n.ignored && n.role?.value === "navigation").length;
+}
+
 async function runCase(devtoolsPort, { motion, width }) {
   const label = `${motion} @ ${width}px`;
   const page = await openPage(devtoolsPort);
@@ -305,6 +365,15 @@ async function runCase(devtoolsPort, { motion, width }) {
       d.open = false;
       return { found: true, links: links.length, overflow };
     })()`);
+    if (motion === "reduce") r.keys = await checkMenuKeyboard(page);
+  }
+  if (!print) {
+    r.navLandmarks = { closed: await countNavLandmarks(page) };
+    if (width < 768) {
+      await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = true; return true; })()`);
+      r.navLandmarks.open = await countNavLandmarks(page);
+      await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = false; return true; })()`);
+    }
   }
   await page.close();
 
@@ -330,6 +399,20 @@ async function runCase(devtoolsPort, { motion, width }) {
   if (r.navMissing.length) problems.push(`site bar links point at ids not on the page: ${JSON.stringify(r.navMissing)}`);
   if (r.menu && (!r.menu.found || r.menu.links === 0)) problems.push(`phone menu missing or empty when open: ${JSON.stringify(r.menu)}`);
   if (r.menu?.overflow?.length) problems.push(`open phone menu past the right edge: ${JSON.stringify(r.menu.overflow)}`);
+  if (r.keys) {
+    const { escape, tab } = r.keys;
+    if (!escape.setup) problems.push("phone menu keyboard check could not focus the first menu link");
+    else if (escape.open || !escape.onSummary)
+      problems.push(`Escape did not close the phone menu and return focus to Menu: ${JSON.stringify(escape)}`);
+    if (!tab.setup) problems.push("phone menu keyboard check could not focus the last menu link");
+    else if (tab.focusInside) problems.push(`Tab did not move focus out of the phone menu, so the check cannot judge: ${JSON.stringify(tab)}`);
+    else if (tab.open) problems.push("phone menu stayed open after Tab moved focus out of it");
+  }
+  if (r.navLandmarks) {
+    const want = width < 768 ? { closed: 0, open: 1 } : { closed: 1 };
+    if (JSON.stringify(r.navLandmarks) !== JSON.stringify(want))
+      problems.push(`navigation landmarks ${JSON.stringify(r.navLandmarks)}, expected ${JSON.stringify(want)}`);
+  }
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
 

@@ -12,7 +12,9 @@ import { useEffect, useRef } from "react";
    with JavaScript off, and React never sets its `open` attribute, so the server
    HTML and the first client render are identical. The effect and handlers only
    close it: after a link click (a same-page hash link would leave it open over
-   the section it scrolled to), on Escape, and on a click outside it.
+   the section it scrolled to), on Escape, on a click outside it, and when
+   keyboard focus moves to something outside it (Tab past the last link would
+   otherwise leave the panel open over the page).
 
    The name is a link, not a heading: each page has exactly one h1 (the hero
    name on the home page, the title on a post), and check-render asserts that
@@ -67,6 +69,13 @@ export default function SiteHeader({ showPosts }: { showPosts: boolean }) {
       <details
         ref={menu}
         className="site-menu md:hidden"
+        onBlur={(e) => {
+          /* React's onBlur is focusout, so it bubbles from the links. A null
+             relatedTarget means focus left the page (another window or tab), not
+             moved within it, so the menu is left as it was. */
+          const next = e.relatedTarget;
+          if (menu.current?.open && next instanceof Node && !menu.current.contains(next)) close();
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && menu.current?.open) {
             close();

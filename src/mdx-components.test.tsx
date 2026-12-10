@@ -73,6 +73,28 @@ expectRejected("relative path without a leading slash", "posts/x");
 expectRejected("empty href", "");
 expectRejected("no href", undefined);
 
+console.log("post links: the error names the post link, not the bio compiler");
+/* The https rule is shared with the bio (parseHttpsUrl), whose errors start
+   "Annotated text:". A build failing on a post should say it was a post link. */
+function expectPostLinkError(what: string, href: string) {
+  try {
+    renderToStaticMarkup(<A href={href}>t</A>);
+    failed++;
+    console.log(`  FAIL ${what}: accepted ${JSON.stringify(href)}`);
+  } catch (e) {
+    const message = (e as Error).message;
+    if (!message.startsWith(`post link ${JSON.stringify(href)}`) || message.includes("Annotated text")) {
+      failed++;
+      console.log(`  FAIL ${what}: message does not name the post link: ${message}`);
+      return;
+    }
+    console.log(`  ok   ${what}`);
+  }
+}
+expectPostLinkError("http", "http://example.com");
+expectPostLinkError("credentials", "https://u:p@example.com");
+expectPostLinkError("missing scheme", "www.example.com");
+
 console.log("post links: allowed forms");
 expectRendered("in-page anchor", "#a-section", '<a class="ink-link" href="#a-section">t</a>');
 expectRendered("path on this site", "/posts/x", '<a class="ink-link" href="/posts/x">t</a>');

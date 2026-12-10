@@ -62,7 +62,7 @@ Typography is one class per role, also in `globals.css`: `.lead`, `.body-copy`, 
 |----------|-----------|
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript 5 (strict mode) |
-| Linting | ESLint 9 with flat config (`eslint.config.mjs`) |
+| Linting | ESLint 10 with flat config (`eslint.config.mjs`) |
 | Styling | Tailwind CSS 4 with CSS custom properties |
 | Animations | Framer Motion 14 |
 | Icons | react-icons |
@@ -91,7 +91,7 @@ npm run verify    # Everything CI runs, chained fail-closed
 ```
 
 `npm run verify` is the canonical local gate. It chains lint, type check, the
-annotated-text compiler tests, the post-link rule tests, real-content validation, the asset provenance lock,
+annotated-text compiler tests, the post-link rule tests, the post ordering tests, real-content validation, the asset provenance lock,
 signature reproducibility, the advisory-gate self-tests, the build, the rendered
 visibility check, and the live dependency advisory gate. The rendered check needs
 a local Chrome or Chromium (or `CHROME_PATH`); without one it fails rather than
@@ -120,7 +120,7 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen; post pages render
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render
 └── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files)
 src/
 ├── app/
@@ -158,6 +158,7 @@ src/
     ├── socials.ts              # personalInfo, socialLinks, bio prose and its annotations
     ├── experience.ts           # currentExperience, pastExperience, achievementGroups, projects, certifications, awards
     ├── posts.ts                # Each post's slug, title, date and summary
+    ├── posts.test.ts           # Direct tests for the post ordering
     ├── site.ts                 # SITE_URL, the one copy of the site address in code
     └── signature.ts            # Generated signature paths, do not hand edit
 ```
