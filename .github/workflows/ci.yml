@@ -78,6 +78,11 @@ jobs:
       - name: Test the annotated-text compiler
         run: npm run test:annotations
 
+      # Post links are checked by nothing else, and a build with zero posts never
+      # renders one, so the rule is tested directly.
+      - name: Test the post-body link rule
+        run: npm run test:post-links
+
       # A LOCK on the reviewed files, not a live upstream check: assets recorded in
       # scripts/asset-provenance.json must still hash to the reviewed values. It
       # covers exactly what is listed there, so a new asset must be added

@@ -91,7 +91,7 @@ npm run verify    # Everything CI runs, chained fail-closed
 ```
 
 `npm run verify` is the canonical local gate. It chains lint, type check, the
-annotated-text compiler tests, real-content validation, the asset provenance lock,
+annotated-text compiler tests, the post-link rule tests, real-content validation, the asset provenance lock,
 signature reproducibility, the advisory-gate self-tests, the build, the rendered
 visibility check, and the live dependency advisory gate. The rendered check needs
 a local Chrome or Chromium (or `CHROME_PATH`); without one it fails rather than
@@ -148,6 +148,7 @@ src/
 ├── content/
 │   └── posts/                  # Post bodies as MDX, plus index.ts naming each one
 ├── mdx-components.tsx          # How post bodies render; links must be https or on-site
+├── mdx-components.test.tsx     # Direct tests for the post link rule
 ├── lib/
 │   ├── annotated-text.ts       # Compiles bio prose plus annotations into typed segments
 │   ├── annotated-text.test.ts  # Direct tests for that compiler
