@@ -1,36 +1,48 @@
 import type { MDXComponents } from "mdx/types";
+import { SITE_URL } from "@/constants";
+import { parseHttpsUrl } from "@/lib/annotated-text";
 
 /* How post bodies render. Required by @next/mdx in the App Router; it maps
    markdown elements to the site's typographic roles (globals.css) so a post
    reads like the rest of the page.
 
    Links are the one element that needs a rule rather than a style. Post bodies
-   are authored by hand and checked by nothing else, so a link here must be
-   https, a path on this site or an in-page anchor; anything else (http:,
-   javascript:, data:, a typo with no scheme) throws, which fails the build
-   because every post is prerendered. External links open in a new tab with the
-   same rel as every other external link on the site. */
+   are authored by hand and checked by nothing else, so a link here must be an
+   in-page anchor (#...), a path on this site (/...), or an https URL; anything
+   else (http:, javascript:, data:, a typo with no scheme) throws, which fails
+   the build because every post is prerendered.
+
+   A leading "/" is not enough to prove a path stays on this site: browsers
+   resolve "//host", "/\host" and "/<tab>/host" to another host. So a path is
+   resolved against SITE_URL, must keep the site's origin, and is rendered in
+   its resolved form. https URLs go through parseHttpsUrl, the same rule the
+   bio links use, and open in a new tab with the same rel as every other
+   external link on the site. */
+
+const SITE_ORIGIN = new URL(SITE_URL).origin;
 
 function PostLink({ href, children }: { href?: string; children?: React.ReactNode }) {
   if (!href) throw new Error("post link has no href");
-  if (href.startsWith("/") || href.startsWith("#")) {
+  if (href.startsWith("#")) {
     return (
       <a className="ink-link" href={href}>
         {children}
       </a>
     );
   }
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    throw new Error(`post link "${href}" is not a valid URL`);
-  }
-  if (url.protocol !== "https:" || url.username || url.password) {
-    throw new Error(`post link "${href}" must be https with no credentials`);
+  if (href.startsWith("/")) {
+    const url = new URL(href, SITE_URL);
+    if (url.origin !== SITE_ORIGIN) {
+      throw new Error(`post link "${href}" starts with "/" but leaves the site (resolves to ${url.origin})`);
+    }
+    return (
+      <a className="ink-link" href={url.pathname + url.search + url.hash}>
+        {children}
+      </a>
+    );
   }
   return (
-    <a className="ink-link" href={href} target="_blank" rel="noopener noreferrer">
+    <a className="ink-link" href={parseHttpsUrl(href, "post body")} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );

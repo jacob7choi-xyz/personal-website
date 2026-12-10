@@ -157,6 +157,7 @@ src/
     ├── socials.ts              # personalInfo, socialLinks, bio prose and its annotations
     ├── experience.ts           # currentExperience, pastExperience, achievementGroups, projects, certifications, awards
     ├── posts.ts                # Each post's slug, title, date and summary
+    ├── site.ts                 # SITE_URL, the one copy of the site address in code
     └── signature.ts            # Generated signature paths, do not hand edit
 ```
 
@@ -186,7 +187,8 @@ and `npm run validate:content` fails if they disagree:
 
 Bodies are compiled to React components at build time by `@next/mdx`, so no post
 reaches the page as an HTML string. A link in a post must be `https`, a path on
-this site or an in-page anchor; anything else fails the build. Each post gets its
+this site or an in-page anchor; anything else fails the build, including a
+path such as `//host` that starts with `/` but resolves to another site. Each post gets its
 own title, description, canonical URL and link preview, an entry in
 `sitemap.xml`, and an item in the RSS feed at `/posts/feed.xml`.
 

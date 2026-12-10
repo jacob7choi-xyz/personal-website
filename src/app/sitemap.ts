@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { posts } from "@/constants";
+import { posts, SITE_URL } from "@/constants";
 
 /**
  * Generates /sitemap.xml at build time.
@@ -14,7 +14,7 @@ import { posts } from "@/constants";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://www.jacobjchoi.com/",
+      url: `${SITE_URL}/`,
       // BUILD time, not content-change time, and the difference is real: a
       // dependency bump redeploys and moves this without a word of copy changing.
       // Accepted because crawlers treat lastModified as a hint rather than a
@@ -31,7 +31,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     ...posts.map((p) => ({
-      url: `https://www.jacobjchoi.com/posts/${p.slug}`,
+      url: `${SITE_URL}/posts/${p.slug}`,
       lastModified: new Date(`${p.date}T12:00:00Z`),
       changeFrequency: "yearly" as const,
       priority: 0.7,

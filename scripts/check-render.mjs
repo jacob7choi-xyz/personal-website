@@ -392,8 +392,25 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
   return problems.length === 0;
 }
 
-const sitemap = await (await fetch(`${BASE}sitemap.xml`)).text();
-const postPaths = [...sitemap.matchAll(/<loc>https:\/\/www\.jacobjchoi\.com(\/posts\/[a-z0-9-]+)<\/loc>/g)].map((m) => m[1]);
+/* Post pages are found from the built sitemap, so the sitemap itself has to be
+   proven readable first: a failed request or an empty body would otherwise look
+   exactly like "no posts yet" and skip every post case while still printing
+   PASS. Paths are matched by pathname, not by the full URL, so a domain change
+   cannot silently stop the match either. The sitemap always lists the home
+   page, so zero <loc> entries means it is broken, not empty. */
+const sitemapRes = await fetch(`${BASE}sitemap.xml`).catch((e) => fail(`sitemap request failed: ${e.message}`));
+if (!sitemapRes.ok) fail(`sitemap.xml returned HTTP ${sitemapRes.status}`);
+const sitemapLocs = [...(await sitemapRes.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+if (sitemapLocs.length === 0) fail("sitemap.xml has no <loc> entries; it always lists the home page");
+const postPaths = sitemapLocs
+  .map((loc) => {
+    try {
+      return new URL(loc).pathname;
+    } catch {
+      fail(`sitemap.xml has an entry that is not a URL: ${loc}`);
+    }
+  })
+  .filter((p) => /^\/posts\/[a-z0-9-]+$/.test(p));
 let postCases = 0;
 if (postPaths.length === 0) {
   console.log("  --   post pages: none in the sitemap, so no post case ran");

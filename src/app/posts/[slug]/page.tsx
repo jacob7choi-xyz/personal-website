@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findPost, formatPostDate, posts, SLUG_PATTERN } from "@/constants";
+import { findPost, formatPostDate, posts, SITE_URL, SLUG_PATTERN } from "@/constants";
 import { postBodies } from "@/content/posts";
 
 /* One post, prerendered at build. Server component with no animation on
@@ -20,7 +20,6 @@ export function generateStaticParams() {
   return posts.map((p) => ({ slug: p.slug }));
 }
 
-const SITE = "https://www.jacobjchoi.com";
 const WORDS_PER_MINUTE = 230;
 
 function load(slug: string) {
@@ -42,7 +41,7 @@ function readingMinutes(slug: string): number {
    the home page. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const post = load((await params).slug);
-  const url = `${SITE}/posts/${post.slug}`;
+  const url = `${SITE_URL}/posts/${post.slug}`;
   return {
     title: `${post.title}, Jacob J. Choi`,
     description: post.summary,

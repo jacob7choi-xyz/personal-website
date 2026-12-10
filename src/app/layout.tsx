@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import SiteHeader from "@/components/Global/SiteHeader";
-import { posts } from "@/constants";
+import { posts, SITE_URL } from "@/constants";
 import { fraunces, geist, geistMono } from "./fonts";
 import "./globals.css";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   // og:image to the apex while og:url was declared with www. Both hosts serve the
   // image, so nothing was broken, but the pair disagreed and the value depended on
   // environment variables instead of on this file.
-  metadataBase: new URL("https://www.jacobjchoi.com"),
+  metadataBase: new URL(SITE_URL),
   title: "Jacob J. Choi, AI Engineer x Musician",
   description:
     "AI engineer at The Jackson Laboratory, building an AI tumor board system that cuts case prep from over 60 minutes to under 5. Admitted to Juilliard for viola.",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     title: "Jacob J. Choi, AI Engineer x Musician",
     description:
       "Building an AI tumor board system at The Jackson Laboratory that cuts oncologists' case prep from over 60 minutes to under 5. Admitted to Juilliard for viola.",
-    url: "https://www.jacobjchoi.com/",
+    url: `${SITE_URL}/`,
     siteName: "Jacob J. Choi",
     type: "website",
   },
