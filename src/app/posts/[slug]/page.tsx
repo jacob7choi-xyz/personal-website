@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findPost, formatPostDate, posts, SITE_URL, SLUG_PATTERN } from "@/constants";
@@ -39,8 +39,18 @@ function readingMinutes(slug: string): number {
 /* Without this a post would inherit the home page's canonical ("/") and
    og:url from layout.tsx and tell search engines and link previews that it is
    the home page. */
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: { params: Promise<{ slug: string }> },
+  parent: ResolvingMetadata
+): Promise<Metadata> {
   const post = load((await params).slug);
+  /* A page that sets its own openGraph loses the site card from
+     src/app/opengraph-image.tsx (no og:image at all; seen on next 16.4.6 on
+     2026-12-05 and on 16.5.0 on 2026-12-09). Writing "/opengraph-image" by hand
+     brought it back but without the cache-busting hash Next adds to file-based
+     images. The resolved parent metadata already holds the hashed URL, so reuse
+     it. check-render asserts a post's og:image equals the home page's. */
+  const siteImages = (await parent).openGraph?.images ?? [];
   const url = `${SITE_URL}/posts/${post.slug}`;
   return {
     title: `${post.title}, Jacob J. Choi`,
@@ -53,11 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       siteName: "Jacob J. Choi",
       type: "article",
       publishedTime: post.date,
-      /* A route's own openGraph replaces the layout's rather than merging with
-         it, so the site card from src/app/opengraph-image.tsx is not inherited
-         and a shared post link showed no image (built HTML, 2026-12-05). Point
-         at the same card explicitly; a per-post card can replace it later. */
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Jacob J. Choi, AI Engineer x Musician" }],
+      images: siteImages,
     },
   };
 }
