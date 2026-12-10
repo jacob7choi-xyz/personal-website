@@ -27,8 +27,12 @@ processor here. Dispositions below use execution phase, not npm's dev flag.
 If any of these stops being true, **re-review immediately** rather than waiting
 for expiry:
 
-- No user-supplied content of any kind. No uploads, no CMS, no API routes, no
-  auth, no forms. All content is developer-authored constants.
+- No user-supplied content of any kind. No uploads, no CMS, no auth, no forms,
+  and nothing that runs per request. All content is developer-authored:
+  constants, plus posts written as MDX in `src/content/posts/` and compiled to
+  React at build time (since 2026-12-05). The one route handler,
+  `/posts/feed.xml`, is `force-static`: Next generates it once at build and
+  serves it as a static file, and it reads no request data.
 - No user-supplied or third-party CSS. Only first-party CSS, processed at build.
 - `next.config.mjs` declares no `remotePatterns`, so `next/image` cannot be
   pointed at a remote or attacker-chosen image.
@@ -358,7 +362,8 @@ than waiting for a scanner to speak first:
   or the lint toolchain is installed.
 - Any change to `next.config.mjs`, especially adding `remotePatterns` or image
   configuration.
-- Introducing user-supplied content, uploads, forms, API routes or auth.
+- Introducing user-supplied content, uploads, forms, request-time route
+  handlers, Server Actions or auth.
 - Introducing third-party or user-supplied CSS.
 - Any advisory here being reported at a higher severity, or through a new
   dependency path.
