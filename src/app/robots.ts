@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/constants";
 
 /**
  * Generates /robots.txt at build time.
@@ -17,6 +18,6 @@ export default function robots(): MetadataRoute.Robots {
     rules: { userAgent: "*", allow: "/" },
     // Absolute by specification: a Sitemap directive in robots.txt must be a
     // full URL, unlike the relative paths metadataBase resolves elsewhere.
-    sitemap: "https://www.jacobjchoi.com/sitemap.xml",
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

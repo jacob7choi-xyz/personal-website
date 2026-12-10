@@ -2,6 +2,7 @@
 
 import { LazyMotion, domAnimation, m, useReducedMotion } from "framer-motion";
 import Image from "next/image";
+import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { FaGithub, FaLinkedinIn, FaXTwitter, FaInstagram, FaYoutube } from "react-icons/fa6";
 
@@ -17,6 +18,8 @@ import {
   awards,
   socialLinks,
   personalInfo,
+  postsByDate,
+  formatPostDate,
   type SocialName,
 } from "@/constants";
 
@@ -30,7 +33,13 @@ const SOCIALS: Record<SocialName, { icon: React.ReactNode; color: string }> = {
   YouTube: { icon: <FaYoutube />, color: "#FF3D3D" },
 };
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
+
+/* Posts appears only once there is a post, so it never renders a heading over
+   nothing. Sections after it take their numeral from this offset, keeping the
+   numbering continuous either way. */
+const HAS_POSTS = postsByDate.length > 0;
+const AFTER_POSTS = HAS_POSTS ? 1 : 0;
 
 const rule = "1px solid var(--rule-soft)";
 
@@ -205,17 +214,21 @@ function Marker({ num, label }: { num: string; label: string }) {
   );
 }
 
+/* `id` is a target of the site bar's links (src/components/Global/SiteHeader.tsx);
+   check-render fails if a bar link points at an id that is not on the page. */
 function Section({
   num,
   label,
+  id,
   children,
 }: {
   num: string;
   label: string;
+  id?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={label} className="mt-14 md:mt-16">
+    <section id={id} aria-label={label} className="mt-14 md:mt-16 scroll-mt-8">
       <Reveal>
         <Marker num={num} label={label} />
       </Reveal>
@@ -297,295 +310,327 @@ function Page({ initialYear }: { initialYear: number }) {
   const reduce = useReducedMotion();
 
   return (
-    <main className="mx-auto max-w-3xl px-6 md:px-8 py-16 md:py-24">
-      {/* ---------------------------------------------------------- Hero */}
-      <header>
-        <m.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? INSTANT : { duration: 0.6, ease: [0.22, 0.61, 0.36, 1] }}
-        >
-          <div
-            className="mb-8 inline-block rounded-2xl p-[2px]"
-            style={{
-              background: `linear-gradient(140deg, ${SWEEP.coral}, ${SWEEP.green} 45%, ${SWEEP.blue})`,
-              boxShadow: "0 10px 44px rgba(60, 180, 140, 0.28)",
-            }}
+    <>
+      <main className="mx-auto max-w-3xl px-6 md:px-8 pt-12 md:pt-16">
+        {/* ---------------------------------------------------------- Hero */}
+        <header id="about" className="scroll-mt-8">
+          <m.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduce ? INSTANT : { duration: 0.6, ease: [0.22, 0.61, 0.36, 1] }}
           >
-            <Image
-              src="/Jacob_Choi_Headshot.JPG"
-              alt="Jacob J. Choi"
-              width={2305}
-              height={1537}
-              priority
-              /* MUST match the rendered width below. `width`/`height` describe the
-                 SOURCE and only fix the aspect ratio; they say nothing about display
-                 size. Without `sizes`, Next cannot know this fills a 210-240px slot,
-                 so it emitted a single-candidate srcset at w=3840 and every visitor
-                 downloaded a 3840px image for it. Keep the two in step: change the
-                 Tailwind widths and this has to change with them. 48rem is the
-                 Tailwind `md` breakpoint, in the same unit it is defined in. */
-              sizes="(min-width: 48rem) 240px, 210px"
-              className="rounded-[14px] block h-auto w-[210px] md:w-[240px]"
-            />
+            <div
+              className="mb-8 inline-block rounded-2xl p-[2px]"
+              style={{
+                background: `linear-gradient(140deg, ${SWEEP.coral}, ${SWEEP.green} 45%, ${SWEEP.blue})`,
+                boxShadow: "0 10px 44px rgba(60, 180, 140, 0.28)",
+              }}
+            >
+              <Image
+                src="/Jacob_Choi_Headshot.JPG"
+                alt="Jacob J. Choi"
+                width={2305}
+                height={1537}
+                priority
+                /* MUST match the rendered width below. `width`/`height` describe the
+                   SOURCE and only fix the aspect ratio; they say nothing about display
+                   size. Without `sizes`, Next cannot know this fills a 210-240px slot,
+                   so it emitted a single-candidate srcset at w=3840 and every visitor
+                   downloaded a 3840px image for it. Keep the two in step: change the
+                   Tailwind widths and this has to change with them. 48rem is the
+                   Tailwind `md` breakpoint, in the same unit it is defined in. */
+                sizes="(min-width: 48rem) 240px, 210px"
+                className="rounded-[14px] block h-auto w-[210px] md:w-[240px]"
+              />
+            </div>
+
+            {/* md:leading-none keeps the line-height the name has always had at md
+                and up. Under Tailwind 3 the md font size reset it to 1; under 4 a
+                leading utility carries across breakpoints, so it is stated.
+
+                Below md the size is fluid so the name stays on one line. Set in
+                Geist at this tracking it is 5.81 times as wide as its font size
+                (measured), so a fixed 60px needs a 397px viewport and wrapped on a
+                390px phone. The 3rem is the two px-6 gutters of <main>; dividing
+                by 6 instead of 5.81 leaves about 3% to spare. Capped at the
+                previous 3.75rem (text-6xl). */}
+            <h1
+              className="name-gradient font-medium text-[length:min(3.75rem,calc((100vw_-_3rem)/6))] md:text-8xl leading-[0.95] md:leading-none"
+              style={{ letterSpacing: "-0.04em" }}
+            >
+              Jacob J. Choi
+            </h1>
+
+            <p className="serif text-xl md:text-2xl mt-5">
+              <span style={{ color: "var(--cyan)" }}>AI Engineer</span>
+              <span className="mono text-base mx-3" style={{ color: "var(--text-tertiary)" }}>
+                ×
+              </span>
+              <span style={{ color: "var(--violet)" }}>Musician</span>
+            </p>
+
+            <p
+              className="serif italic text-lg mt-5"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {personalInfo.status}
+            </p>
+          </m.div>
+
+          <m.div
+            className="mt-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={reduce ? INSTANT : { duration: 0.8, delay: 0.3 }}
+          >
+            <Waveform />
+          </m.div>
+
+          <m.div
+            className={`mt-10 ${PROSE} space-y-5`}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduce ? INSTANT : { duration: 0.6, delay: 0.5, ease: [0.22, 0.61, 0.36, 1] }}
+          >
+            <p className="lead" style={{ color: "var(--text-primary)" }}>
+              <AnnotatedText segments={personalInfo.bio.intro.segments} />
+            </p>
+            <p className="body-copy" style={{ color: "var(--text-secondary)" }}>
+              <AnnotatedText segments={personalInfo.bio.focus.segments} />
+            </p>
+          </m.div>
+        </header>
+
+        {/* ----------------------------------------------------- Currently */}
+        <Section num={ROMAN[0]} label="Currently" id="work">
+          <ul>
+            {currentExperience.map((e) => (
+              <li
+                key={e.id}
+                className={ROW}
+                style={{ borderBottom: rule }}
+              >
+                <span className="serif item-title sm:shrink-0">{e.title}</span>
+                <span
+                  className="mono meta sm:text-right"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  <ExternalOrText link={e.link}>{e.company}</ExternalOrText>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        {/* ------------------------------------------------------ Projects */}
+        <Section num={ROMAN[1]} label="Projects">
+          <div>
+            {projects.map((p) => (
+              <a
+                key={p.id}
+                href={p.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`project-row block ${ROW_Y} focus-ring`}
+                style={{ borderBottom: rule }}
+              >
+                <h3 className="serif item-title">
+                  <TitleWithArrow title={p.title} />
+                </h3>
+                <p
+                  className={`body-copy mt-1.5 ${PROSE}`}
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {p.description}
+                </p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {p.tech.split(", ").map((t) => (
+                    <span key={t} className="mono pill">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </a>
+            ))}
           </div>
+        </Section>
 
-          {/* md:leading-none keeps the line-height the name has always had at md
-              and up. Under Tailwind 3 the md font size reset it to 1; under 4 a
-              leading utility carries across breakpoints, so it is stated.
+        {/* --------------------------------------------------------- Posts */}
+        {HAS_POSTS && (
+          <Section num={ROMAN[2]} label="Posts" id="posts">
+            <ul>
+              {postsByDate.map((p) => (
+                <li key={p.slug} style={{ borderBottom: rule }}>
+                  <Link href={`/posts/${p.slug}`} className={`${ROW} title-link focus-ring`}>
+                    <span className="serif item-title">{p.title}</span>
+                    <time
+                      dateTime={p.date}
+                      className="mono meta sm:shrink-0 sm:text-right"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {formatPostDate(p.date)}
+                    </time>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
-              Below md the size is fluid so the name stays on one line. Set in
-              Geist at this tracking it is 5.81 times as wide as its font size
-              (measured), so a fixed 60px needs a 397px viewport and wrapped on a
-              390px phone. The 3rem is the two px-6 gutters of <main>; dividing
-              by 6 instead of 5.81 leaves about 3% to spare. Capped at the
-              previous 3.75rem (text-6xl). */}
-          <h1
-            className="name-gradient font-medium text-[length:min(3.75rem,calc((100vw_-_3rem)/6))] md:text-8xl leading-[0.95] md:leading-none"
-            style={{ letterSpacing: "-0.04em" }}
-          >
-            Jacob J. Choi
-          </h1>
+        {/* ----------------------------------------------------- Past Life */}
+        <Section num={ROMAN[2 + AFTER_POSTS]} label="Past Life">
+          <ul>
+            {pastExperience.map((e) => (
+              <li
+                key={e.id}
+                className={ROW}
+                style={{ borderBottom: rule }}
+              >
+                <span className="sm:shrink-0">
+                  <span className="serif item-title">
+                    <TitleLink link={e.link} title={e.title} />
+                  </span>
+                  {e.mentorText && (
+                    <span
+                      className="block mono meta mt-0.5"
+                      style={{ color: "var(--text-tertiary)" }}
+                    >
+                      <ExternalOrText link={e.mentorLink}>{e.mentorText}</ExternalOrText>
+                    </span>
+                  )}
+                </span>
+                <span
+                  className="mono meta sm:text-right"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {e.company}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-          <p className="serif text-xl md:text-2xl mt-5">
-            <span style={{ color: "var(--cyan)" }}>AI Engineer</span>
-            <span className="mono text-base mx-3" style={{ color: "var(--text-tertiary)" }}>
-              ×
-            </span>
-            <span style={{ color: "var(--violet)" }}>Musician</span>
-          </p>
+        {/* ------------------------------------------ Honors & Credentials */}
+        <Section num={ROMAN[3 + AFTER_POSTS]} label="Honors & Credentials">
+          <ul>
+            {certifications.map((c) => (
+              <li
+                key={c.id}
+                className={ROW}
+                style={{ borderBottom: rule }}
+              >
+                <span className="serif item-title sm:shrink-0">
+                  <TitleLink link={c.link} title={c.title} />
+                </span>
+                <span
+                  className="mono meta sm:text-right"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {c.issuer} · {c.year}
+                </span>
+              </li>
+            ))}
+            {awards.map((a) => (
+              <li
+                key={`award-${a.id}`}
+                className={ROW}
+                style={{ borderBottom: rule }}
+              >
+                <span className="serif item-title sm:shrink-0">
+                  <TitleLink link={a.link} title={a.title} />
+                </span>
+                <span
+                  className="mono meta sm:text-right"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  <ExternalOrText link={a.issuerLink}>{a.issuer}</ExternalOrText> · {a.year}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
 
+        {/* --------------------------------------------------- Beyond Work */}
+        {/* Named by domain, not by prestige, for two reasons. It has to describe
+            BOTH groups in achievementGroups (entrepreneurship competitions as well
+            as performance), and it has to stay distinguishable from section IV,
+            "Honors & Credentials". Synonyms of "honors" such as "Achievements"
+            fail the second test. */}
+        <Section num={ROMAN[4 + AFTER_POSTS]} label="Beyond Work">
+          <div>
+            {achievementGroups.map((group) => (
+              <div key={group.id} className={ROW_Y} style={{ borderBottom: rule }}>
+                <h3 className="serif item-title mb-2">{group.title}</h3>
+                <ul className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mono meta">
+                  {group.items.map((it, idx) => (
+                    <li key={idx} className="flex items-center gap-2">
+                      <span style={{ color: "var(--text-secondary)" }}>
+                        <ExternalOrText link={it.link}>{it.text}</ExternalOrText>
+                      </span>
+                      {idx < group.items.length - 1 && (
+                        <span style={{ color: "var(--text-tertiary)" }}>·</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* ------------------------------------------------------- Contact */}
+        <Section num={ROMAN[5 + AFTER_POSTS]} label="Contact" id="contact">
+          {/* pt-5 matches the ROW_Y top padding every other section opens with,
+              so the gap under each section heading is the same 28px everywhere. */}
           <p
-            className="serif italic text-lg mt-5"
+            className={`body-copy ${PROSE} pt-5`}
             style={{ color: "var(--text-secondary)" }}
           >
-            {personalInfo.status}
+            {personalInfo.contactBlurb}
           </p>
-        </m.div>
-
-        <m.div
-          className="mt-2"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={reduce ? INSTANT : { duration: 0.8, delay: 0.3 }}
-        >
-          <Waveform />
-        </m.div>
-
-        <m.div
-          className={`mt-10 ${PROSE} space-y-5`}
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? INSTANT : { duration: 0.6, delay: 0.5, ease: [0.22, 0.61, 0.36, 1] }}
-        >
-          <p className="lead" style={{ color: "var(--text-primary)" }}>
-            <AnnotatedText segments={personalInfo.bio.intro.segments} />
-          </p>
-          <p className="body-copy" style={{ color: "var(--text-secondary)" }}>
-            <AnnotatedText segments={personalInfo.bio.focus.segments} />
-          </p>
-        </m.div>
-      </header>
-
-      {/* ----------------------------------------------------- Currently */}
-      <Section num={ROMAN[0]} label="Currently">
-        <ul>
-          {currentExperience.map((e) => (
-            <li
-              key={e.id}
-              className={ROW}
-              style={{ borderBottom: rule }}
-            >
-              <span className="serif item-title sm:shrink-0">{e.title}</span>
-              <span
-                className="mono meta sm:text-right"
-                style={{ color: "var(--text-secondary)" }}
+          <a
+            href={`mailto:${personalInfo.email}`}
+            className="name-gradient inline-block font-medium tracking-[-0.02em] text-2xl md:text-3xl mt-4 focus-ring"
+          >
+            {personalInfo.email}
+          </a>
+          <div className="flex items-center gap-6 mt-8 text-2xl">
+            {socialLinks.map((s) => (
+              <a
+                key={s.name}
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={s.name}
+                className="social-ico focus-ring"
+                style={{ color: SOCIALS[s.name].color }}
               >
-                <ExternalOrText link={e.link}>{e.company}</ExternalOrText>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* ------------------------------------------------------ Projects */}
-      <Section num={ROMAN[1]} label="Projects">
-        <div>
-          {projects.map((p) => (
-            <a
-              key={p.id}
-              href={p.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`project-row block ${ROW_Y} focus-ring`}
-              style={{ borderBottom: rule }}
-            >
-              <h3 className="serif item-title">
-                <TitleWithArrow title={p.title} />
-              </h3>
-              <p
-                className={`body-copy mt-1.5 ${PROSE}`}
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {p.description}
-              </p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                {p.tech.split(", ").map((t) => (
-                  <span key={t} className="mono pill">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </a>
-          ))}
-        </div>
-      </Section>
-
-      {/* ----------------------------------------------------- Past Life */}
-      <Section num={ROMAN[2]} label="Past Life">
-        <ul>
-          {pastExperience.map((e) => (
-            <li
-              key={e.id}
-              className={ROW}
-              style={{ borderBottom: rule }}
-            >
-              <span className="sm:shrink-0">
-                <span className="serif item-title">
-                  <TitleLink link={e.link} title={e.title} />
-                </span>
-                {e.mentorText && (
-                  <span
-                    className="block mono meta mt-0.5"
-                    style={{ color: "var(--text-tertiary)" }}
-                  >
-                    <ExternalOrText link={e.mentorLink}>{e.mentorText}</ExternalOrText>
-                  </span>
-                )}
-              </span>
-              <span
-                className="mono meta sm:text-right"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {e.company}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* ------------------------------------------ Honors & Credentials */}
-      <Section num={ROMAN[3]} label="Honors & Credentials">
-        <ul>
-          {certifications.map((c) => (
-            <li
-              key={c.id}
-              className={ROW}
-              style={{ borderBottom: rule }}
-            >
-              <span className="serif item-title sm:shrink-0">
-                <TitleLink link={c.link} title={c.title} />
-              </span>
-              <span
-                className="mono meta sm:text-right"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {c.issuer} · {c.year}
-              </span>
-            </li>
-          ))}
-          {awards.map((a) => (
-            <li
-              key={`award-${a.id}`}
-              className={ROW}
-              style={{ borderBottom: rule }}
-            >
-              <span className="serif item-title sm:shrink-0">
-                <TitleLink link={a.link} title={a.title} />
-              </span>
-              <span
-                className="mono meta sm:text-right"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <ExternalOrText link={a.issuerLink}>{a.issuer}</ExternalOrText> · {a.year}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* --------------------------------------------------- Beyond Work */}
-      {/* Named by domain, not by prestige, for two reasons. It has to describe
-          BOTH groups in achievementGroups (entrepreneurship competitions as well
-          as performance), and it has to stay distinguishable from section IV,
-          "Honors & Credentials". Synonyms of "honors" such as "Achievements"
-          fail the second test. */}
-      <Section num={ROMAN[4]} label="Beyond Work">
-        <div>
-          {achievementGroups.map((group) => (
-            <div key={group.id} className={ROW_Y} style={{ borderBottom: rule }}>
-              <h3 className="serif item-title mb-2">{group.title}</h3>
-              <ul className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mono meta">
-                {group.items.map((it, idx) => (
-                  <li key={idx} className="flex items-center gap-2">
-                    <span style={{ color: "var(--text-secondary)" }}>
-                      <ExternalOrText link={it.link}>{it.text}</ExternalOrText>
-                    </span>
-                    {idx < group.items.length - 1 && (
-                      <span style={{ color: "var(--text-tertiary)" }}>·</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      {/* ------------------------------------------------------- Contact */}
-      <Section num={ROMAN[5]} label="Contact">
-        {/* pt-5 matches the ROW_Y top padding every other section opens with,
-            so the gap under each section heading is the same 28px everywhere. */}
-        <p
-          className={`body-copy ${PROSE} pt-5`}
-          style={{ color: "var(--text-secondary)" }}
-        >
-          {personalInfo.contactBlurb}
-        </p>
-        <a
-          href={`mailto:${personalInfo.email}`}
-          className="name-gradient inline-block font-medium tracking-[-0.02em] text-2xl md:text-3xl mt-4 focus-ring"
-        >
-          {personalInfo.email}
-        </a>
-        <div className="flex items-center gap-6 mt-8 text-2xl">
-          {socialLinks.map((s) => (
-            <a
-              key={s.name}
-              href={s.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={s.name}
-              className="social-ico focus-ring"
-              style={{ color: SOCIALS[s.name].color }}
-            >
-              {SOCIALS[s.name].icon}
-            </a>
-          ))}
-        </div>
-      </Section>
+                {SOCIALS[s.name].icon}
+              </a>
+            ))}
+          </div>
+        </Section>
+      </main>
 
       {/* -------------------------------------------------------- Footer */}
+      {/* Outside <main> and on the site bar's width (max-w-5xl, same gutters as
+          src/components/Global/SiteHeader.tsx), so the page is framed top and
+          bottom by the same edges while the sections keep the reading column. */}
       <footer
-        className="mt-12 pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mono meta"
-        style={{ borderTop: "1px solid var(--rule)", color: "var(--text-tertiary)" }}
+        className="mx-auto max-w-5xl px-6 md:px-8 mt-12 pb-16 md:pb-24 mono meta"
+        style={{ color: "var(--text-tertiary)" }}
       >
-        <span className="flex items-center gap-2.5">
-          © {year}
-          <SignatureMark className="h-8 w-auto" />
-        </span>
-        <span>Built with Next.js &amp; Framer Motion</span>
+        <div
+          className="pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{ borderTop: "1px solid var(--rule)" }}
+        >
+          <span className="flex items-center gap-2.5">
+            © {year}
+            <SignatureMark className="h-8 w-auto" />
+          </span>
+          <span>Built with Next.js &amp; Framer Motion</span>
+        </div>
       </footer>
-    </main>
+    </>
   );
 }

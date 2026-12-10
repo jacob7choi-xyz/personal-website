@@ -1,0 +1,65 @@
+import { postsByDate, SITE_URL } from "@/constants";
+
+/* /posts/feed.xml, an RSS 2.0 feed of the posts. force-static makes Next
+   generate it once at build time and serve it as a static file; it reads only
+   posts.ts and never the request.
+
+   Every text field is escaped, because a title or summary is free text and an
+   unescaped "&" or "<" would make the whole feed invalid XML. */
+
+export const dynamic = "force-static";
+
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/* RFC 822 date at noon UTC, so the day cannot shift in any reader's time zone. */
+function rfc822(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toUTCString();
+}
+
+export function GET() {
+  const items = postsByDate
+    .map((p) => {
+      const url = `${SITE_URL}/posts/${p.slug}`;
+      return [
+        "    <item>",
+        `      <title>${escapeXml(p.title)}</title>`,
+        `      <link>${url}</link>`,
+        `      <guid isPermaLink="true">${url}</guid>`,
+        `      <pubDate>${rfc822(p.date)}</pubDate>`,
+        `      <description>${escapeXml(p.summary)}</description>`,
+        "    </item>",
+      ].join("\n");
+    })
+    .join("\n");
+
+  const latest = postsByDate[0];
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    "  <channel>",
+    "    <title>Jacob J. Choi, Posts</title>",
+    `    <link>${SITE_URL}/</link>`,
+    `    <atom:link href="${SITE_URL}/posts/feed.xml" rel="self" type="application/rss+xml"/>`,
+    "    <description>Posts by Jacob J. Choi.</description>",
+    "    <language>en</language>",
+    latest ? `    <lastBuildDate>${rfc822(latest.date)}</lastBuildDate>` : "",
+    items,
+    "  </channel>",
+    "</rss>",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return new Response(xml, {
+    headers: { "Content-Type": "application/rss+xml; charset=utf-8" },
+  });
+}

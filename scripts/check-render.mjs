@@ -195,11 +195,47 @@ async function openPage(devtoolsPort) {
   return { send, evaluate, consoleLines, close };
 }
 
+/* Content wider than the width under test. Two ways this site can hide it,
+   both found 2026-12-05 when a planted 100-character word overflowed a post at
+   320px and earlier versions of this check passed:
+   - globals.css sets overflow-x: hidden on body, so wide content is clipped (cut
+     off for the visitor) instead of widening the document;
+   - under mobile emulation the layout viewport grows to fit wide content (the
+     word widened it to 961px), so comparing against innerWidth compares the
+     page with itself.
+   So this compares against W, the width the case asked for, and also flags any
+   element whose content is wider than its own box (text spilling out of a
+   paragraph does not move the paragraph's edge). Deliberate scroll boxes (a
+   code block with overflow-x: auto) and their contents are skipped. */
+const OVERFLOW_FN = `(W) => {
+  const boxed = (el) => ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(el).overflowX);
+  const inBox = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (boxed(a)) return true;
+    return false;
+  };
+  const name = (el) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(' ')[0] : '');
+  const out = [];
+  if (innerWidth > W + 1) out.push('layout viewport widened to ' + innerWidth + 'px');
+  for (const el of document.body.querySelectorAll('*')) {
+    if (out.length >= 4) break;
+    if (boxed(el) || inBox(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (r.right > W + 1) out.push(name(el) + ' ends at ' + Math.round(r.right) + 'px');
+    else if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.push(name(el) + ' content ' + el.scrollWidth + 'px in a ' + el.clientWidth + 'px box');
+  }
+  return out;
+}`;
+
 /* Runs in the page. Reads computed values, so it measures what a visitor
    actually sees rather than what the markup intends. */
 const PROBE = `(() => {
   const opacity = (el) => (el ? Number(getComputedStyle(el).opacity) : -1);
-  const hero = [...document.querySelectorAll('header > div')].map(opacity);
+  // The hero is main's own header; the site bar is a separate header outside main.
+  const hero = [...document.querySelectorAll('main > header > div')].map(opacity);
+  // Every site-bar link must land on an id that exists on this page.
+  const navLinks = [...document.querySelectorAll('body > header a[href^="/#"]')];
+  const navMissing = navLinks.map((a) => a.getAttribute('href').slice(2)).filter((id) => !document.getElementById(id));
   // Each section is [Reveal(heading), Reveal(body)]; both must end visible.
   const sections = [...document.querySelectorAll('section')].map((s) => Math.min(opacity(s.children[0]), opacity(s.children[1])));
   // Rendered lines of text: height over line height, rounded.
@@ -221,9 +257,70 @@ const PROBE = `(() => {
     waveOpacity: opacity(wave),
     waveDrawn: dash === 'none' || dash === '1px, 1px',
     wrapped,
-    overflowX: document.documentElement.scrollWidth > innerWidth,
+    navLinks: navLinks.length,
+    navMissing: [...new Set(navMissing)],
   };
 })()`;
+
+/* A real key press, sent through the browser's input pipeline, so default
+   actions such as Tab moving focus happen as they would for a visitor. */
+async function pressKey(page, key, keyCode) {
+  const base = { key, code: key, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+  await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+  await sleep(150);
+}
+
+/* Keyboard behaviour of the open phone menu. Each check first proves its own
+   setup (the link really had focus, Tab really moved focus out) so a broken
+   harness reports itself instead of passing or failing for the wrong reason. */
+async function checkMenuKeyboard(page) {
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  const openAndFocus = (which) =>
+    page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      if (!d) return false;
+      d.open = true;
+      const links = [...d.querySelectorAll('nav a')];
+      const a = links[${which === "last" ? "links.length - 1" : "0"}];
+      if (!a) return false;
+      a.focus();
+      return document.activeElement === a;
+    })()`);
+  const state = () =>
+    page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      return {
+        open: d.open,
+        focusInside: d.contains(document.activeElement),
+        onSummary: document.activeElement === d.querySelector('summary'),
+      };
+    })()`);
+
+  const escape = { setup: await openAndFocus("first") };
+  if (escape.setup) {
+    await pressKey(page, "Escape", 27);
+    Object.assign(escape, await state());
+  }
+  const tab = { setup: await openAndFocus("last") };
+  if (tab.setup) {
+    await pressKey(page, "Tab", 9);
+    Object.assign(tab, await state());
+  }
+  await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = false; return true; })()`);
+  return { escape, tab };
+}
+
+/* Navigation landmarks a screen reader would list. The bar has two <nav>s
+   (desktop row, phone menu), both labelled "Site"; that is only correct while
+   at most one of them is exposed at a time. Expected: 1 at md and up; below md,
+   0 while the menu is closed (its links are behind the Menu button) and 1 once
+   it is open. */
+async function countNavLandmarks(page) {
+  await page.send("Accessibility.enable");
+  const res = await page.send("Accessibility.getFullAXTree");
+  return (res.result?.nodes ?? []).filter((n) => !n.ignored && n.role?.value === "navigation").length;
+}
 
 async function runCase(devtoolsPort, { motion, width }) {
   const label = `${motion} @ ${width}px`;
@@ -254,6 +351,30 @@ async function runCase(devtoolsPort, { motion, width }) {
     })()`);
   }
   const r = await page.evaluate(PROBE);
+  r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
+  /* The phone menu, opened: its panel hangs over the page, so it can only be
+     checked for overflow while open. Opened by setting the attribute, which is
+     what a tap does to a <details>, and works with page scripts off. */
+  if (width < 768 && !print) {
+    r.menu = await page.evaluate(`(() => {
+      const d = document.querySelector('details.site-menu');
+      if (!d) return { found: false };
+      d.open = true;
+      const links = [...d.querySelectorAll('nav a')].filter((a) => a.getBoundingClientRect().height > 0);
+      const overflow = (${OVERFLOW_FN})(${width});
+      d.open = false;
+      return { found: true, links: links.length, overflow };
+    })()`);
+    if (motion === "reduce") r.keys = await checkMenuKeyboard(page);
+  }
+  if (!print) {
+    r.navLandmarks = { closed: await countNavLandmarks(page) };
+    if (width < 768) {
+      await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = true; return true; })()`);
+      r.navLandmarks.open = await countNavLandmarks(page);
+      await page.evaluate(`(() => { const d = document.querySelector('details.site-menu'); if (d) d.open = false; return true; })()`);
+    }
+  }
   await page.close();
 
   const problems = [];
@@ -273,7 +394,25 @@ async function runCase(devtoolsPort, { motion, width }) {
      the component must turn the transitions off. */
   if (motion === "reduce" && !r.sigInstant) problems.push("signature still transitions under reduced motion");
   if (r.wrapped.length) problems.push(`wraps onto a second line: ${JSON.stringify(r.wrapped)}`);
-  if (r.overflowX) problems.push("horizontal overflow");
+  if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
+  if (r.navLinks === 0) problems.push("no site bar links found");
+  if (r.navMissing.length) problems.push(`site bar links point at ids not on the page: ${JSON.stringify(r.navMissing)}`);
+  if (r.menu && (!r.menu.found || r.menu.links === 0)) problems.push(`phone menu missing or empty when open: ${JSON.stringify(r.menu)}`);
+  if (r.menu?.overflow?.length) problems.push(`open phone menu past the right edge: ${JSON.stringify(r.menu.overflow)}`);
+  if (r.keys) {
+    const { escape, tab } = r.keys;
+    if (!escape.setup) problems.push("phone menu keyboard check could not focus the first menu link");
+    else if (escape.open || !escape.onSummary)
+      problems.push(`Escape did not close the phone menu and return focus to Menu: ${JSON.stringify(escape)}`);
+    if (!tab.setup) problems.push("phone menu keyboard check could not focus the last menu link");
+    else if (tab.focusInside) problems.push(`Tab did not move focus out of the phone menu, so the check cannot judge: ${JSON.stringify(tab)}`);
+    else if (tab.open) problems.push("phone menu stayed open after Tab moved focus out of it");
+  }
+  if (r.navLandmarks) {
+    const want = width < 768 ? { closed: 0, open: 1 } : { closed: 1 };
+    if (JSON.stringify(r.navLandmarks) !== JSON.stringify(want))
+      problems.push(`navigation landmarks ${JSON.stringify(r.navLandmarks)}, expected ${JSON.stringify(want)}`);
+  }
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
 
@@ -296,10 +435,98 @@ let allOk = true;
 for (const c of CASES) {
   allOk = (await runCase(devtoolsPort, c)) && allOk;
 }
+
+/* Post pages (/posts/<slug>). They carry no animation, so the risk is not a
+   hidden reveal but a broken layout: the title and body must render, nothing
+   may overflow at the narrowest width, and the console must stay clean, with
+   JavaScript off and on. Posts are discovered from the built sitemap, the same
+   list search engines get, and the first one listed is checked. With no posts
+   this says so explicitly instead of passing silently. */
+const POST_PROBE = `(() => {
+  const h1 = document.querySelectorAll('h1');
+  const body = document.querySelector('.post-body');
+  return {
+    h1s: h1.length,
+    titleVisible: h1.length === 1 && h1[0].getBoundingClientRect().height > 0 && Number(getComputedStyle(h1[0]).opacity) === 1,
+    bodyBlocks: body ? body.children.length : 0,
+    ogImage: document.querySelector('meta[property="og:image"]')?.content ?? null,
+    headings: body ? [...body.querySelectorAll('h2, h3')].map((h) => h.id) : [],
+    anchors: body ? [...body.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1)) : [],
+  };
+})()`;
+
+async function runPostCase(devtoolsPort, path, { motion, width }) {
+  const label = `post ${path} ${motion} @ ${width}px`;
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
+  if (motion === "nojs") await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+  await page.send("Page.navigate", { url: `${BASE}${path.slice(1)}` });
+  await sleep(2500);
+  const r = await page.evaluate(POST_PROBE);
+  r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
+  await page.close();
+  const problems = [];
+  if (r.h1s !== 1 || !r.titleVisible) problems.push(`title not rendered once and visible (h1 count ${r.h1s})`);
+  if (r.bodyBlocks === 0) problems.push("post body rendered nothing");
+  /* A post shares the site's preview card, so its og:image must be the same URL
+     the home page uses, including the cache-busting hash Next adds to
+     file-based images. Without the hash, link previews can keep showing an old
+     card after it changes. */
+  /* Section headings carry ids so a section can be linked to, and an in-page
+     link in a post must land on one of them. */
+  const missingIds = r.headings.filter((id) => !id).length;
+  if (missingIds) problems.push(`${missingIds} post heading(s) without an id`);
+  const dupIds = r.headings.filter((id, i) => id && r.headings.indexOf(id) !== i);
+  if (dupIds.length) problems.push(`post heading ids repeat: ${JSON.stringify(dupIds)}`);
+  const deadAnchors = r.anchors.filter((id) => !r.headings.includes(id));
+  if (deadAnchors.length) problems.push(`in-page links with no matching heading: ${JSON.stringify(deadAnchors)}`);
+  if (r.ogImage !== homeOgImage) problems.push(`og:image ${JSON.stringify(r.ogImage)} differs from the home page's ${JSON.stringify(homeOgImage)}`);
+  if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
+  const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
+  if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} ${label}: ${r.bodyBlocks} body block(s)`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
+/* Post pages are found from the built sitemap, so the sitemap itself has to be
+   proven readable first: a failed request or an empty body would otherwise look
+   exactly like "no posts yet" and skip every post case while still printing
+   PASS. Paths are matched by pathname, not by the full URL, so a domain change
+   cannot silently stop the match either. The sitemap always lists the home
+   page, so zero <loc> entries means it is broken, not empty. */
+const sitemapRes = await fetch(`${BASE}sitemap.xml`).catch((e) => fail(`sitemap request failed: ${e.message}`));
+if (!sitemapRes.ok) fail(`sitemap.xml returned HTTP ${sitemapRes.status}`);
+const sitemapLocs = [...(await sitemapRes.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+if (sitemapLocs.length === 0) fail("sitemap.xml has no <loc> entries; it always lists the home page");
+const postPaths = sitemapLocs
+  .map((loc) => {
+    try {
+      return new URL(loc).pathname;
+    } catch {
+      fail(`sitemap.xml has an entry that is not a URL: ${loc}`);
+    }
+  })
+  .filter((p) => /^\/posts\/[a-z0-9-]+$/.test(p));
+const homeHtml = await (await fetch(BASE)).text();
+const homeOgImage = homeHtml.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
+if (!homeOgImage) fail("home page has no og:image");
+let postCases = 0;
+if (postPaths.length === 0) {
+  console.log("  --   post pages: none in the sitemap, so no post case ran");
+} else {
+  for (const c of [{ motion: "nojs", width: 320 }, { motion: "js", width: 1440 }]) {
+    allOk = (await runPostCase(devtoolsPort, postPaths[0], c)) && allOk;
+    postCases++;
+  }
+}
+
 cleanup();
 if (!allOk) {
   console.error("check-render: FAIL");
   process.exit(1);
 }
-console.log(`check-render: PASS (${CASES.length} cases)`);
+console.log(`check-render: PASS (${CASES.length} home cases, ${postCases} post cases)`);
 process.exit(0);

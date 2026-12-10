@@ -1,17 +1,20 @@
 import type { MetadataRoute } from "next";
+import { posts, SITE_URL } from "@/constants";
 
 /**
  * Generates /sitemap.xml at build time.
  *
- * One entry, because the site is genuinely one page. The numbered sections are
- * anchors within it, not routes, and listing fragments would misrepresent the
- * structure. Do not add /opengraph-image here: it is a metadata asset for link
- * scrapers, not a page a person should land on.
+ * The home page, plus one entry per post (/posts/<slug>). The numbered
+ * sections are anchors within the home page, not routes, and listing fragments
+ * would misrepresent the structure. Posts use their publication date as
+ * lastModified, which is accurate for a post nobody has edited since. Do not
+ * add /opengraph-image here: it is a metadata asset for link scrapers, not a
+ * page a person should land on.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://www.jacobjchoi.com/",
+      url: `${SITE_URL}/`,
       // BUILD time, not content-change time, and the difference is real: a
       // dependency bump redeploys and moves this without a word of copy changing.
       // Accepted because crawlers treat lastModified as a hint rather than a
@@ -27,5 +30,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 1,
     },
+    ...posts.map((p) => ({
+      url: `${SITE_URL}/posts/${p.slug}`,
+      lastModified: new Date(`${p.date}T12:00:00Z`),
+      changeFrequency: "yearly" as const,
+      priority: 0.7,
+    })),
   ];
 }
