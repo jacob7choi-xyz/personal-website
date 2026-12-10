@@ -450,6 +450,8 @@ const POST_PROBE = `(() => {
     titleVisible: h1.length === 1 && h1[0].getBoundingClientRect().height > 0 && Number(getComputedStyle(h1[0]).opacity) === 1,
     bodyBlocks: body ? body.children.length : 0,
     ogImage: document.querySelector('meta[property="og:image"]')?.content ?? null,
+    headings: body ? [...body.querySelectorAll('h2, h3')].map((h) => h.id) : [],
+    anchors: body ? [...body.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1)) : [],
   };
 })()`;
 
@@ -472,6 +474,14 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
      the home page uses, including the cache-busting hash Next adds to
      file-based images. Without the hash, link previews can keep showing an old
      card after it changes. */
+  /* Section headings carry ids so a section can be linked to, and an in-page
+     link in a post must land on one of them. */
+  const missingIds = r.headings.filter((id) => !id).length;
+  if (missingIds) problems.push(`${missingIds} post heading(s) without an id`);
+  const dupIds = r.headings.filter((id, i) => id && r.headings.indexOf(id) !== i);
+  if (dupIds.length) problems.push(`post heading ids repeat: ${JSON.stringify(dupIds)}`);
+  const deadAnchors = r.anchors.filter((id) => !r.headings.includes(id));
+  if (deadAnchors.length) problems.push(`in-page links with no matching heading: ${JSON.stringify(deadAnchors)}`);
   if (r.ogImage !== homeOgImage) problems.push(`og:image ${JSON.stringify(r.ogImage)} differs from the home page's ${JSON.stringify(homeOgImage)}`);
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));

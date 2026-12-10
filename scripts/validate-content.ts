@@ -34,7 +34,8 @@ import {
 import { personalInfo, socialLinks } from "@/constants/socials";
 import { posts, SLUG_PATTERN } from "@/constants/posts";
 import { postBodies } from "@/content/posts";
-import { readdirSync } from "node:fs";
+import { duplicateHeadingIds } from "@/lib/heading-id";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseHttpsUrl } from "@/lib/annotated-text";
 
@@ -130,6 +131,12 @@ try {
   const bodies = Object.keys(postBodies);
   for (const slug of seen) if (!bodies.includes(slug)) throw new Error(`post "${slug}" has no entry in src/content/posts/index.ts`);
   for (const b of bodies) if (!seen.has(b)) throw new Error(`src/content/posts/index.ts imports "${b}", which is not listed in posts.ts`);
+  /* Each heading becomes a section id (src/lib/heading-id.ts); two headings in
+     one post that map to the same id would make one of them unlinkable. */
+  for (const slug of seen) {
+    const dupes = duplicateHeadingIds(readFileSync(path.join(dir, `${slug}.mdx`), "utf8"));
+    if (dupes.length) throw new Error(`post "${slug}" has headings that share an id: ${dupes.join(", ")}`);
+  }
   console.log(`  ok  ${posts.length} post(s): slugs, dates, body files and body imports agree`);
 } catch (e) {
   failed = true;

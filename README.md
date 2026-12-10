@@ -152,6 +152,7 @@ src/
 ├── lib/
 │   ├── annotated-text.ts       # Compiles bio prose plus annotations into typed segments
 │   ├── annotated-text.test.ts  # Direct tests for that compiler
+│   ├── heading-id.ts           # Section ids for post headings, shared by rendering and validation
 │   └── sweep.ts                # The iridescent gradient stops, shared by every TS renderer
 └── constants/
     ├── index.ts                # Barrel exports
@@ -190,7 +191,9 @@ and `npm run validate:content` fails if they disagree:
 Bodies are compiled to React components at build time by `@next/mdx`, so no post
 reaches the page as an HTML string. A link in a post must be `https`, a path on
 this site or an in-page anchor; anything else fails the build, including a
-path such as `//host` that starts with `/` but resolves to another site. Each post gets its
+path such as `//host` that starts with `/` but resolves to another site. Each `##` and `###` heading gets an id from its text, so a section can be
+linked to, and two headings in one post that would share an id fail
+validation. Each post gets its
 own title, description, canonical URL and link preview, an entry in
 `sitemap.xml`, and an item in the RSS feed at `/posts/feed.xml`.
 

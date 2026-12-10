@@ -1,5 +1,6 @@
 /**
- * Tests for the post-body link rule in mdx-components.tsx.
+ * Tests for how post bodies render (mdx-components.tsx): the link rule and
+ * heading ids.
  *
  * A link in a post is checked by nothing else, and with zero posts published
  * the build never renders one, so a passing build says nothing about this rule.
@@ -18,10 +19,13 @@ import { renderToStaticMarkup } from "react-dom/server";
    hook: it returns a constant map and uses no React state. Imported under a
    plain name so it can be called outside a component. */
 import { useMDXComponents as getMDXComponents } from "./mdx-components";
+import { duplicateHeadingIds, headingIdsInMdx } from "@/lib/heading-id";
 
 const components = getMDXComponents();
 const A = components.a as ComponentType<{ href?: string; children?: ReactNode }>;
 const H1 = components.h1 as ComponentType<{ children?: ReactNode }>;
+const H2 = components.h2 as ComponentType<{ children?: ReactNode }>;
+const H3 = components.h3 as ComponentType<{ children?: ReactNode }>;
 
 let failed = 0;
 
@@ -114,6 +118,72 @@ try {
   console.log("  FAIL an h1 in a post body rendered; the page title is the only h1");
 } catch {
   console.log("  ok   an h1 in a post body throws");
+}
+
+console.log("heading ids");
+/* Post headings get an id from their text so a section can be linked to
+   (/posts/x#a-section-heading). */
+function expectHeadingId(what: string, markup: string, expectedId: string) {
+  const id = markup.match(/ id="([^"]*)"/)?.[1];
+  if (id === expectedId) console.log(`  ok   ${what}`);
+  else {
+    failed++;
+    console.log(`  FAIL ${what}: expected id ${JSON.stringify(expectedId)}, got ${JSON.stringify(id)} in ${markup}`);
+  }
+}
+expectHeadingId("h2 from plain text", renderToStaticMarkup(<H2>A section heading</H2>), "a-section-heading");
+expectHeadingId(
+  "h3 with inline code",
+  renderToStaticMarkup(
+    <H3>
+      Using <code>npm ci</code> safely
+    </H3>
+  ),
+  "using-npm-ci-safely"
+);
+expectHeadingId("punctuation dropped, not turned into hyphens", renderToStaticMarkup(<H2>What I&apos;d do next?</H2>), "what-id-do-next");
+expectHeadingId("accents folded to ASCII", renderToStaticMarkup(<H2>Café notes</H2>), "cafe-notes");
+try {
+  renderToStaticMarkup(<H2>!!!</H2>);
+  failed++;
+  console.log("  FAIL a heading with no letters or digits rendered; it would get an empty id");
+} catch {
+  console.log("  ok   a heading with no letters or digits throws");
+}
+
+console.log("heading ids in MDX source (used by validate-content)");
+const source = [
+  "Intro paragraph.",
+  "",
+  "## A section heading",
+  "",
+  "### Using `npm ci` safely",
+  "",
+  "## [Linked](https://example.com) title",
+  "",
+  "```",
+  "## not a heading, inside a code fence",
+  "```",
+  "",
+  "# a level-one line is not counted (h1 throws at render)",
+].join("\n");
+const ids = headingIdsInMdx(source);
+const expectedIds = ["a-section-heading", "using-npm-ci-safely", "linked-title"];
+if (JSON.stringify(ids) === JSON.stringify(expectedIds)) console.log("  ok   ## and ### headings found, code fences skipped, inline markup stripped");
+else {
+  failed++;
+  console.log(`  FAIL expected ${JSON.stringify(expectedIds)}, got ${JSON.stringify(ids)}`);
+}
+const dupes = duplicateHeadingIds("## Notes\n\ntext\n\n### notes!\n\n## Other");
+if (JSON.stringify(dupes) === JSON.stringify(["notes"])) console.log("  ok   two headings with the same id are reported");
+else {
+  failed++;
+  console.log(`  FAIL expected ["notes"], got ${JSON.stringify(dupes)}`);
+}
+if (duplicateHeadingIds(source).length === 0) console.log("  ok   distinct headings report no duplicates");
+else {
+  failed++;
+  console.log("  FAIL distinct headings reported as duplicates");
 }
 
 if (failed) {
