@@ -449,6 +449,9 @@ const POST_PROBE = `(() => {
     h1s: h1.length,
     titleVisible: h1.length === 1 && h1[0].getBoundingClientRect().height > 0 && Number(getComputedStyle(h1[0]).opacity) === 1,
     bodyBlocks: body ? body.children.length : 0,
+    ogImage: document.querySelector('meta[property="og:image"]')?.content ?? null,
+    headings: body ? [...body.querySelectorAll('h2, h3')].map((h) => h.id) : [],
+    anchors: body ? [...body.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1)) : [],
   };
 })()`;
 
@@ -467,6 +470,19 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
   const problems = [];
   if (r.h1s !== 1 || !r.titleVisible) problems.push(`title not rendered once and visible (h1 count ${r.h1s})`);
   if (r.bodyBlocks === 0) problems.push("post body rendered nothing");
+  /* A post shares the site's preview card, so its og:image must be the same URL
+     the home page uses, including the cache-busting hash Next adds to
+     file-based images. Without the hash, link previews can keep showing an old
+     card after it changes. */
+  /* Section headings carry ids so a section can be linked to, and an in-page
+     link in a post must land on one of them. */
+  const missingIds = r.headings.filter((id) => !id).length;
+  if (missingIds) problems.push(`${missingIds} post heading(s) without an id`);
+  const dupIds = r.headings.filter((id, i) => id && r.headings.indexOf(id) !== i);
+  if (dupIds.length) problems.push(`post heading ids repeat: ${JSON.stringify(dupIds)}`);
+  const deadAnchors = r.anchors.filter((id) => !r.headings.includes(id));
+  if (deadAnchors.length) problems.push(`in-page links with no matching heading: ${JSON.stringify(deadAnchors)}`);
+  if (r.ogImage !== homeOgImage) problems.push(`og:image ${JSON.stringify(r.ogImage)} differs from the home page's ${JSON.stringify(homeOgImage)}`);
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
@@ -494,6 +510,9 @@ const postPaths = sitemapLocs
     }
   })
   .filter((p) => /^\/posts\/[a-z0-9-]+$/.test(p));
+const homeHtml = await (await fetch(BASE)).text();
+const homeOgImage = homeHtml.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
+if (!homeOgImage) fail("home page has no og:image");
 let postCases = 0;
 if (postPaths.length === 0) {
   console.log("  --   post pages: none in the sitemap, so no post case ran");

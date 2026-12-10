@@ -1,6 +1,7 @@
 import type { MDXComponents } from "mdx/types";
 import { SITE_URL } from "@/constants";
 import { AnnotationError, parseHttpsUrl } from "@/lib/annotated-text";
+import { headingId, textOf } from "@/lib/heading-id";
 
 /* How post bodies render. Required by @next/mdx in the App Router; it maps
    markdown elements to the site's typographic roles (globals.css) so a post
@@ -61,6 +62,16 @@ function PostLink({ href, children }: { href?: string; children?: React.ReactNod
   );
 }
 
+/* Section headings carry an id made from their text (src/lib/heading-id.ts) so a
+   section can be linked to. A heading with no letters or digits would get an
+   empty id, so it fails the build; validate-content rejects two headings in one
+   post that would get the same id. */
+function sectionId(children: React.ReactNode): string {
+  const id = headingId(textOf(children));
+  if (!id) throw new Error(`post heading "${textOf(children)}" has no letters or digits to make an id from`);
+  return id;
+}
+
 const components: MDXComponents = {
   /* The post page renders the title as the page's only h1, from posts.ts. A
      second h1 from the body would break the heading outline, so start sections
@@ -68,8 +79,16 @@ const components: MDXComponents = {
   h1: () => {
     throw new Error("post bodies start at ## headings; the title comes from posts.ts");
   },
-  h2: ({ children }) => <h2 className="serif post-h2">{children}</h2>,
-  h3: ({ children }) => <h3 className="serif item-title post-h3">{children}</h3>,
+  h2: ({ children }) => (
+    <h2 id={sectionId(children)} className="serif post-h2">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 id={sectionId(children)} className="serif item-title post-h3">
+      {children}
+    </h3>
+  ),
   p: ({ children }) => <p className="post-p">{children}</p>,
   a: PostLink,
   ul: ({ children }) => <ul className="post-list list-disc">{children}</ul>,
