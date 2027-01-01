@@ -248,6 +248,7 @@ const PROBE = `(() => {
     .map((el) => el.textContent);
   const wave = document.querySelector('svg[viewBox="0 0 1000 70"] path');
   const dash = wave ? getComputedStyle(wave).strokeDasharray : null;
+  const dashOffset = wave ? parseFloat(getComputedStyle(wave).strokeDashoffset) : NaN;
   const sigPieces = [...document.querySelectorAll('path[stroke="url(#sigGrad)"]')];
   const sigFill = document.querySelector('rect[fill="url(#sigFeather)"]');
   return {
@@ -258,7 +259,10 @@ const PROBE = `(() => {
     hero,
     sections,
     waveOpacity: opacity(wave),
-    waveDrawn: dash === 'none' || dash === '1px, 1px',
+    /* The path has pathLength=1, so a first dash of at least 1 with no offset
+       draws all of it, whatever the gap. framer-motion 14 leaves "1px, 1px",
+       15 leaves "1px, 0px", and the no-JS end state sets "none". */
+    waveDrawn: dash === 'none' || (parseFloat(dash) >= 1 && dashOffset === 0),
     wrapped,
     navLinks: navLinks.length,
     navMissing: [...new Set(navMissing)],
