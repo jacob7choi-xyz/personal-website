@@ -31,7 +31,7 @@ import {
   pastExperience,
   projects,
 } from "@/constants/experience";
-import { personalInfo, socialLinks, substackUrl } from "@/constants/socials";
+import { personalInfo, socialLinks } from "@/constants/socials";
 import { COVER_PATH_PATTERN, posts, SLUG_PATTERN } from "@/constants/posts";
 import { postBodies } from "@/content/posts";
 import { duplicateHeadingIds } from "@/lib/heading-id";
@@ -96,8 +96,6 @@ try {
     if (list.length === 0) throw new Error(`${name} is empty`);
     walk(list, name);
   }
-  parseHttpsUrl(substackUrl, "substackUrl");
-  checked++;
   console.log(`  ok  ${checked} content link(s) parse as https with no credentials`);
 
   // tech is split on ", " into pills; a stray or doubled comma renders an empty pill.

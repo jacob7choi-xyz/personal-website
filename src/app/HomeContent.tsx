@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { FaGithub, FaLinkedinIn, FaXTwitter, FaInstagram, FaYoutube } from "react-icons/fa6";
+/* Font Awesome 6 has no Substack mark; Simple Icons ships the official one. */
+import { SiSubstack } from "react-icons/si";
 
 import SignatureMark from "@/components/Global/SignatureMark";
 import { assertNever, type Accent, type Segment } from "@/lib/annotated-text";
@@ -31,6 +33,7 @@ const SOCIALS: Record<SocialName, { icon: React.ReactNode; color: string }> = {
   X: { icon: <FaXTwitter />, color: "var(--icon-mono)" },
   Instagram: { icon: <FaInstagram />, color: "#E4405F" },
   YouTube: { icon: <FaYoutube />, color: "#FF3D3D" },
+  Substack: { icon: <SiSubstack />, color: "#FF6719" },
 };
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
