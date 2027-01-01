@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import SeasonalBackdrop from "@/components/Global/SeasonalBackdrop";
 import SiteHeader from "@/components/Global/SiteHeader";
 import { posts, SITE_URL } from "@/constants";
 import { fraunces, geist, geistMono } from "./fonts";
@@ -60,6 +61,7 @@ export default function RootLayout({
         <style media="print">{END_STATE}</style>
       </head>
       <body>
+        <SeasonalBackdrop />
         <SiteHeader showPosts={posts.length > 0} />
         {children}
         <SpeedInsights />
