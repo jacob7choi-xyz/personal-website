@@ -8,7 +8,7 @@
 export const SEASONS = ["winter", "spring", "summer", "autumn"] as const;
 export type Season = (typeof SEASONS)[number];
 
-export const SEASON_TIME_ZONE = "America/New_York";
+const SEASON_TIME_ZONE = "America/New_York";
 
 type MonthDay = readonly [month: number, day: number];
 type Starts = readonly [spring: MonthDay, summer: MonthDay, autumn: MonthDay, winter: MonthDay];
@@ -58,9 +58,7 @@ export function seasonOn(date: Date): Season {
   if (!Number.isInteger(year) || !Number.isInteger(today)) throw new RangeError(`no date in Maine for ${String(date)}`);
   const starts = OBSERVATORY.get(year) ?? USUAL;
   const passed = starts.filter(([month, day]) => today >= month * 100 + day).length;
-  const season = AFTER_STARTS[passed];
-  if (!season) throw new RangeError(`no season for ${date.toISOString()}`);
-  return season;
+  return AFTER_STARTS[passed];
 }
 
 /* Accepts exactly one of the four names, nothing else (no case folding, no

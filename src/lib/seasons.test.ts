@@ -2,10 +2,13 @@
  * Tests for the season the backdrop shows.
  *
  * Each season starts at midnight in Maine on the day of its equinox or
- * solstice. The expected days below are the US Naval Observatory's, for
- * America/New_York with daylight saving (aa.usno.navy.mil/api/seasons, read
- * 2027-01-01). Every boundary is checked on both sides of midnight in Maine,
- * where the UTC date has already changed.
+ * solstice. The expected days below are copied from the US Naval
+ * Observatory for America/New_York with daylight saving
+ * (aa.usno.navy.mil/api/seasons, read 2027-01-01), as is the table in
+ * seasons.ts. So these checks prove the lookup and the midnight boundaries,
+ * not the astronomy: a day copied wrongly into both would pass. Every
+ * boundary is checked on both sides of midnight in Maine, where the UTC date
+ * has already changed.
  *
  * Same approach as the other tests here: no framework, run by tsx.
  *
