@@ -48,7 +48,7 @@ export const posts: readonly Post[] = [
   {
     slug: "hyper-optimizing",
     title: "Hyper-Optimizing",
-    date: "2026-12-31",
+    date: "2027-01-01",
     summary: "A challenge to myself to use AI with intention, without letting it make me worse.",
     cover: {
       src: "/images/bruegel-land-of-cockaigne-1567.jpg",
