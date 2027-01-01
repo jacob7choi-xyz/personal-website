@@ -14,4 +14,6 @@ import type { ComponentType } from "react";
 
 type PostBody = () => Promise<{ default: ComponentType }>;
 
-export const postBodies: Readonly<Record<string, PostBody>> = {};
+export const postBodies: Readonly<Record<string, PostBody>> = {
+  "hyper-optimizing": () => import("./hyper-optimizing.mdx"),
+};
