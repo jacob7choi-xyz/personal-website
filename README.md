@@ -21,7 +21,7 @@ Six numbered sections after the hero. No slideshow, no dashboard, no filler.
 
 ### Design
 
-- **Near black background** (`#0a0a0c`) with a faint iridescent vignette
+- **Warm near black background** (`#12110E`) with a faint iridescent vignette
 - **Iridescent accent sweep**, coral to green to teal to blue (`#FF9E8A`, `#54E09C`, `#2FD2CE`, `#36ADEE`), used for the name, the waveform, and the signature
 - **Two accent tokens** map to the two identities: green `#45DD9E` for the musician, teal `#36C5E6` for the engineer
 - **Warm off white text** (`#ECE8E1`) on a warm gray body (`#9A958C`)
