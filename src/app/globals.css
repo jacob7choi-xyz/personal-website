@@ -271,6 +271,26 @@ body {
   padding: 0.5rem 1rem;
 }
 
+/* Seasonal backdrop (src/components/Global/SeasonalBackdrop.tsx). Fixed to
+   the viewport and painted under everything else: html has no background of
+   its own, so body's is drawn for the whole canvas first, and a negative
+   z-index then places this above that and below the page. It takes no
+   pointer events, so every click reaches the content. It fades in once the
+   first frame is drawn (data-running, set by src/lib/weather.ts). */
+.seasonal-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.seasonal-backdrop[data-running] {
+  opacity: 1;
+}
+
 /* Posts: a post body, rendered from MDX through src/mdx-components.tsx.
    Built from the same roles as the home page (Geist body, Fraunces headings,
    Geist Mono for code) at one reading measure. Unlayered like the rules below,
@@ -365,9 +385,11 @@ body {
 }
 
 @media print {
-  /* The site bar's links do nothing on paper; the name stays. */
+  /* The site bar's links do nothing on paper; the name stays. Weather is
+     not printed. */
   .site-nav,
-  .site-menu {
+  .site-menu,
+  .seasonal-backdrop {
     display: none !important;
   }
   /* Dark-theme text tokens are light, so on paper they printed faint (the
