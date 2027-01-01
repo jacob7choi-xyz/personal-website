@@ -749,7 +749,7 @@ let backdropCases = BACKDROP_CASES.length + 3;
    hidden reveal but a broken layout: the title and body must render, nothing
    may overflow at the narrowest width, and the console must stay clean, with
    JavaScript off and on. Posts are discovered from the built sitemap, the same
-   list search engines get, and the first one listed is checked. With no posts
+   list search engines get, and every one listed is checked. With no posts
    this says so explicitly instead of passing silently. */
 const POST_PROBE = `(() => {
   const h1 = document.querySelectorAll('h1');
@@ -925,14 +925,17 @@ let postCases = 0;
 if (postPaths.length === 0) {
   console.log("  --   post pages: none in the sitemap, so no post case ran");
 } else {
-  for (const c of [{ motion: "nojs", width: 320 }, { motion: "js", width: 1440 }]) {
-    allOk = (await runPostCase(devtoolsPort, postPaths[0], c)) && allOk;
-    postCases++;
+  /* Each post is its own layout (with or without a cover, its own prose and
+     headings), so every post gets the same cases. Post pages carry the weather
+     too, so the pixel check runs on each as well. */
+  for (const path of postPaths) {
+    for (const c of [{ motion: "nojs", width: 320 }, { motion: "js", width: 1440 }]) {
+      allOk = (await runPostCase(devtoolsPort, path, c)) && allOk;
+      postCases++;
+    }
+    allOk = (await runBackdropCase(devtoolsPort, { path, season: "autumn", width: 1440, motion: "no-preference", runs: true })) && allOk;
+    backdropCases++;
   }
-  /* Post pages carry the weather too, around a different layout (title,
-     cover, long prose), so the pixel check runs on one as well. */
-  allOk = (await runBackdropCase(devtoolsPort, { path: postPaths[0], season: "autumn", width: 1440, motion: "no-preference", runs: true })) && allOk;
-  backdropCases++;
 }
 
 cleanup();
