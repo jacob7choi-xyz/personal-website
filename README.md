@@ -120,7 +120,7 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render, with a loaded and credited cover where one is set, and each post's link preview card is checked against its cover or the site card
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render, with a loaded and credited cover where one is set, and each post's link preview card is checked against its cover or the site card, and the footer's Substack link opens safely in a new tab
 └── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files, cover and card images)
 src/
 ├── app/
@@ -202,7 +202,8 @@ path such as `//host` that starts with `/` but resolves to another site. Each `#
 linked to, and two headings in one post that would share an id fail
 validation. Each post gets its
 own title, description, canonical URL and link preview, an entry in
-`sitemap.xml`, and an item in the RSS feed at `/posts/feed.xml`.
+`sitemap.xml`, and an item in the RSS feed at `/posts/feed.xml`. Its footer
+links home, to the feed, and to the Substack edition.
 
 ## Signature
 

@@ -455,6 +455,12 @@ const POST_PROBE = `(() => {
       return img ? { loaded: img.complete && img.naturalWidth > 0, alt: img.getAttribute('alt') ?? '' } : null;
     })(),
     credit: document.querySelector('article .post-credit')?.textContent ?? null,
+    footerLinks: [...document.querySelectorAll('main > footer a')].map((a) => ({
+      text: a.textContent.trim(),
+      href: a.getAttribute('href') ?? '',
+      target: a.getAttribute('target'),
+      rel: [...a.relList],
+    })),
     headings: body ? [...body.querySelectorAll('h2, h3')].map((h) => h.id) : [],
     anchors: body ? [...body.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1)) : [],
   };
@@ -509,7 +515,7 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
   if (r.cover) {
     if (!r.cover.loaded) problems.push("cover image did not load");
     if (!r.cover.alt.trim()) problems.push("cover image has no alt text");
-    if (!r.credit || !/^The image for this post is .+\(\d{4}\)\.$/.test(r.credit.trim())) problems.push(`cover credit missing or malformed: ${JSON.stringify(r.credit)}`);
+    if (!r.credit || !/^The image for this post is .+\(\d{4}\)(, [^.]+)?\.$/.test(r.credit.trim())) problems.push(`cover credit missing or malformed: ${JSON.stringify(r.credit)}`);
   } else if (r.credit) {
     problems.push("post has a cover credit but no cover");
   }
@@ -524,6 +530,23 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
     } else if (card.bytes) {
       problems.push(...pngCardProblems(card));
       if (!card.bytes.equals(homeCardBytes)) problems.push(`post has no cover but its card /${card.where} is not the site card`);
+    }
+  }
+  /* The footer links home, to the feed, and to the Substack edition. The
+     Substack link leaves the site, so it must be https on a substack.com host
+     and open in a new tab without handing the new page a reference back. */
+  const substack = r.footerLinks.find((l) => l.text === "Substack");
+  if (!substack) {
+    problems.push(`post footer has no Substack link (links: ${JSON.stringify(r.footerLinks.map((l) => l.text))})`);
+  } else {
+    let host = "";
+    try {
+      const u = new URL(substack.href);
+      host = u.protocol === "https:" ? u.hostname : "";
+    } catch {}
+    if (!host.endsWith(".substack.com")) problems.push(`Substack link ${JSON.stringify(substack.href)} is not an https substack.com address`);
+    if (substack.target !== "_blank" || !substack.rel.includes("noopener") || !substack.rel.includes("noreferrer")) {
+      problems.push(`Substack link must open in a new tab with rel "noopener noreferrer" (target ${JSON.stringify(substack.target)}, rel ${JSON.stringify(substack.rel.join(" "))})`);
     }
   }
   /* Section headings carry ids so a section can be linked to, and an in-page

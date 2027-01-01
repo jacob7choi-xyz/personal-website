@@ -31,6 +31,8 @@ type PostCover = {
   artist: string;
   title: string;
   year: string;
+  /** Where the work is held, named after the year in the credit. */
+  collection?: string;
   /** Site path of the 1200x630 link preview crop, /images/<name>.jpg */
   card: string;
 };
@@ -56,6 +58,7 @@ export const posts: readonly Post[] = [
       artist: "Pieter Bruegel the Elder",
       title: "The Land of Cockaigne",
       year: "1567",
+      collection: "Alte Pinakothek, Munich",
       card: "/images/bruegel-land-of-cockaigne-1567-card.jpg",
     },
   },
