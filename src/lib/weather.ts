@@ -47,7 +47,8 @@ export function marginStrips(width: number, column: Strip): Strip[] {
 }
 
 /* A horizontal position inside one of the strips, uniform over their total
-   width. `rng` returns values in [0, 1). */
+   width, edges included: at the largest draw below 1, rounding can land
+   exactly on a strip's right edge. `rng` returns values in [0, 1). */
 export function pickX(strips: readonly Strip[], rng: Rng): number {
   const total = strips.reduce((sum, s) => sum + (s.right - s.left), 0);
   let u = rng() * total;

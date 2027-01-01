@@ -52,8 +52,14 @@ console.log("pickX");
   check("every start lies in a margin (20,000 draws)", outside.length === 0, `${outside.length} outside, first ${outside[0]}`);
   const left = xs.filter((x) => x <= 336).length / xs.length;
   check("equal margins get about half each", Math.abs(left - 0.5) < 0.02, left.toFixed(3));
-  const edge = pickX(at1440, () => 1 - Number.EPSILON);
+  /* The largest double below 1. At 1008px with a 120px margin it rounds to
+     exactly the right edge, which is allowed. */
+  const largest = () => 1 - Number.EPSILON / 2;
+  const edge = pickX(at1440, largest);
   check("the largest draw stays inside the last strip", edge <= 1440 && edge >= 1104, String(edge));
+  const narrow = marginStrips(1008, { left: 120, right: 888 });
+  const atEdge = pickX(narrow, largest);
+  check("rounding at the largest draw stops at the right edge", atEdge <= 1008 && atEdge >= 888, String(atEdge));
 }
 
 console.log("particleCount");
