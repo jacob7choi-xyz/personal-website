@@ -25,11 +25,11 @@
   --cyan: #36C5E6;         /* the engineer / AI (teal-cyan) */
   --cyan-soft: #79E0F0;
 
-  --bg: #0a0a0c;
+  --bg: #12110E;
 
   --text-primary: #ECE8E1;   /* warm off-white */
   --text-secondary: #9A958C; /* warm gray */
-  --text-tertiary: #7D7870;  /* 4.51:1 on --bg, the WCAG AA floor for small text */
+  --text-tertiary: #817C73;  /* 4.55:1 on --bg, just above the WCAG AA floor for small text */
   --rule: rgba(255, 255, 255, 0.09);
   --rule-soft: rgba(255, 255, 255, 0.05);
 

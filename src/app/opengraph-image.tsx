@@ -28,7 +28,7 @@ export const contentType = "image/png";
 
 /* Same angle and stops as .name-gradient in globals.css. */
 const SWEEP_BG = sweepGradient(100);
-const BG = "#0a0a0c";
+const BG = "#12110E";
 const TEXT_SECONDARY = "#9A958C";
 
 export default async function Image() {

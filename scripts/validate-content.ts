@@ -181,6 +181,32 @@ try {
     covers++;
   }
   console.log(`  ok  ${covers} post cover(s): cover and card present, locked, sizes match`);
+
+  /* Colour contrast. Every text colour must stay at or above 4.5:1 (WCAG AA
+     for small text) against the background it sits on, in the default theme
+     and in the prefers-contrast: more theme. Read from globals.css itself, so
+     a change to any token is checked; a token this cannot find fails. */
+  const css = readFileSync(path.join(process.cwd(), "src", "app", "globals.css"), "utf8");
+  const themes: [string, string][] = [["default", css.slice(css.indexOf(":root {"))]];
+  const moreAt = css.indexOf("@media (prefers-contrast: more)");
+  if (moreAt === -1) throw new Error("globals.css has no prefers-contrast: more block");
+  themes.push(["prefers-contrast: more", css.slice(moreAt)]);
+  const tokenIn = (block: string, name: string) => block.slice(0, block.indexOf("}")).match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\b`))?.[1];
+  const defaults = themes[0][1];
+  const TEXT_TOKENS = ["text-primary", "text-secondary", "text-tertiary", "violet", "cyan"];
+  for (const [name, block] of themes) {
+    const rootBlock = block.slice(block.indexOf(":root {"));
+    const color = (token: string) => tokenIn(rootBlock, token) ?? tokenIn(defaults, token);
+    const bg = color("bg");
+    if (!bg) throw new Error(`globals.css (${name}): no --bg hex colour found`);
+    for (const token of TEXT_TOKENS) {
+      const fg = color(token);
+      if (!fg) throw new Error(`globals.css (${name}): no --${token} hex colour found`);
+      const ratio = contrastRatio(fg, bg);
+      if (ratio < 4.5) throw new Error(`globals.css (${name}): --${token} ${fg} is ${ratio.toFixed(2)}:1 on --bg ${bg}, below 4.5:1`);
+    }
+  }
+  console.log(`  ok  text colours are at least 4.5:1 on the background in ${themes.length} themes`);
 } catch (e) {
   failed = true;
   console.error("validate-content: FAIL");
@@ -218,4 +244,17 @@ function jpegSize(buf: Buffer, name: string): { width: number; height: number } 
     i += 2 + length;
   }
   throw new Error(`${name}: no JPEG frame header found`);
+}
+
+/** WCAG 2 contrast ratio between two #rrggbb colours. */
+function contrastRatio(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 }
