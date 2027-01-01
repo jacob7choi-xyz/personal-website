@@ -18,7 +18,14 @@ export type Post = {
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const posts: readonly Post[] = [];
+export const posts: readonly Post[] = [
+  {
+    slug: "hyper-optimizing",
+    title: "Hyper-Optimizing",
+    date: "2026-12-31",
+    summary: "A challenge to myself to learn more with AI, without letting it make me worse.",
+  },
+];
 
 /** Newest first. Dates are ISO, so a string comparison orders them. Equal
     dates compare as 0, so sort (which is stable) keeps same-day posts in the
