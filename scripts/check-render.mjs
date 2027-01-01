@@ -590,9 +590,13 @@ async function runBackdropCase(devtoolsPort, { path, season, width, motion, runs
          bottom in a frame) must not strand them off screen: measured on a
          6000px page over the 3s after the scroll, weather that was not wrapped
          back in kept 17-26% of its lit pixels, wrapped weather 101-119%.
-         Judged on winter only, whose 40-odd flakes give a stable ratio; the
-         few leaves or blinking fireflies vary too much from run to run. */
-      if (runs && season === "winter" && r.litBottom < 0.7 * r.litTop) problems.push(`a long scroll left weather off screen: ${r.litBottom} lit px after it, ${r.litTop} before`);
+         Judged on winter at 1440px only, whose 40-odd flakes give a stable
+         ratio. Over 15 runs each of the current and the previous engine, the
+         ratio at 1440px stayed at 0.79 or above, while at 1024px (about 15
+         flakes) 2 of 15 runs of each fell below 0.7. Unwrapped weather
+         measured 0.44 at 1440px. The few leaves or blinking fireflies vary
+         too much from run to run. */
+      if (runs && season === "winter" && width === 1440 && r.litBottom < 0.7 * r.litTop) problems.push(`a long scroll left weather off screen: ${r.litBottom} lit px after it, ${r.litTop} before`);
       if (!runs && r.lit) problems.push(`backdrop is off but ${r.lit} pixel(s) are lit`);
       if (r.boxes === 0) problems.push("found no text to check against, so the check cannot judge");
       if (r.ariaHidden !== "true") problems.push(`canvas aria-hidden is ${JSON.stringify(r.ariaHidden)}`);
