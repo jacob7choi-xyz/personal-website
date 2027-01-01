@@ -735,7 +735,7 @@ for (const c of BACKDROP_CASES) {
 allOk = (await checkBackdropPrint(devtoolsPort)) && allOk;
 allOk = (await checkBackdropStopsOnChange(devtoolsPort)) && allOk;
 allOk = (await checkBackdropKeepsOnResize(devtoolsPort)) && allOk;
-const backdropCases = BACKDROP_CASES.length + 3;
+let backdropCases = BACKDROP_CASES.length + 3;
 
 /* Post pages (/posts/<slug>). They carry no animation, so the risk is not a
    hidden reveal but a broken layout: the title and body must render, nothing
@@ -921,6 +921,10 @@ if (postPaths.length === 0) {
     allOk = (await runPostCase(devtoolsPort, postPaths[0], c)) && allOk;
     postCases++;
   }
+  /* Post pages carry the weather too, around a different layout (title,
+     cover, long prose), so the pixel check runs on one as well. */
+  allOk = (await runBackdropCase(devtoolsPort, { path: postPaths[0], season: "autumn", width: 1440, motion: "no-preference", runs: true })) && allOk;
+  backdropCases++;
 }
 
 cleanup();
