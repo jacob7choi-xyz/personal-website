@@ -63,6 +63,11 @@ const CASES = [
   { motion: "reduce", width: 932, height: 370, phone: true },
 ];
 
+/* The side inset the two sideways phone cases emulate: the light strip in a
+   screenshot of an iPhone held sideways in Chrome was 177 device pixels wide
+   at 3x, so 59px. */
+const NOTCH_INSET = 59;
+
 /* Console lines that are expected locally and are not defects. Speed Insights
    loads its script from a path that only exists on Vercel. Matched exactly by
    prefix so an unrelated error cannot hide behind it. */
@@ -348,6 +353,10 @@ async function runCase(devtoolsPort, { motion, width, height = 900, phone = widt
     mobile: phone,
     ...(phone && width > height ? { screenOrientation: { type: "landscapePrimary", angle: 90 } } : {}),
   });
+  /* A phone held sideways has the camera cutout on one side. Both sides get
+     the inset, so the check holds whichever way the phone is turned. */
+  const notch = phone && width > height ? NOTCH_INSET : 0;
+  if (notch) await page.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: notch, right: notch, top: 0, bottom: 0 } });
   if (noJs) await page.send("Emulation.setScriptExecutionDisabled", { value: true });
   await page.send("Emulation.setEmulatedMedia", {
     media: print ? "print" : "",
@@ -374,6 +383,26 @@ async function runCase(devtoolsPort, { motion, width, height = 900, phone = widt
     r.firstScreen = await page.evaluate(`(() => {
       const bottom = (s) => { const el = document.querySelector(s); return el ? Math.round(el.getBoundingClientRect().bottom) : null; };
       return { name: bottom("main > header h1"), title: bottom("main > header h1 + p"), screen: innerHeight };
+    })()`);
+  }
+  if (notch) {
+    r.notch = await page.evaluate(`(() => {
+      const viewport = document.querySelector('meta[name="viewport"]')?.content ?? '';
+      const under = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let n = walker.nextNode(); n && under.length < 4; n = walker.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        range.selectNodeContents(n);
+        for (const b of range.getClientRects()) {
+          if (b.width > 0 && (b.left < ${notch} || b.right > innerWidth - ${notch})) { under.push(n.textContent.trim().slice(0, 24) + ' at ' + Math.round(b.left)); break; }
+        }
+      }
+      for (const el of document.querySelectorAll('img, svg')) {
+        const b = el.getBoundingClientRect();
+        if (under.length < 4 && b.width > 0 && (b.left < ${notch} || b.right > innerWidth - ${notch})) under.push(el.tagName.toLowerCase() + ' at ' + Math.round(b.left));
+      }
+      return { cover: /viewport-fit=cover/.test(viewport), under };
     })()`);
   }
   /* The phone menu, opened: its panel hangs over the page, so it can only be
@@ -423,6 +452,11 @@ async function runCase(devtoolsPort, { motion, width, height = 900, phone = widt
     if (name === null || title === null || name > screen || title > screen)
       problems.push(`name and title line not on the first screen: ${JSON.stringify(r.firstScreen)}`);
   }
+  /* Without viewport-fit=cover the browser leaves the strip beside the cutout
+     to itself (a light band on an iPhone held sideways); with it, the page's
+     own background fills the strip and its content has to keep clear of it. */
+  if (r.notch && !r.notch.cover) problems.push("viewport meta lacks viewport-fit=cover, so the page background stops short of the cutout");
+  if (r.notch?.under.length) problems.push(`content sits beside the cutout: ${JSON.stringify(r.notch.under)}`);
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   if (r.navLinks === 0) problems.push("no site bar links found");
   if (r.navMissing.length) problems.push(`site bar links point at ids not on the page: ${JSON.stringify(r.navMissing)}`);
