@@ -69,15 +69,36 @@ for (const [i, a] of doc.assets.entries()) {
   }
   if (seen.has(a.file)) fail(`asset #${i} duplicates an earlier entry for ${a.file}`);
   seen.add(a.file);
-  for (const field of ["repository", "commit", "path"]) {
-    if (typeof a.upstream?.[field] !== "string" || !a.upstream[field]) {
-      fail(`asset #${i} upstream is missing \`${field}\``);
+  /* Two kinds of upstream, and exactly one per asset:
+     - git: a repository, a pinned commit and a path (the fonts).
+     - commons: a Wikimedia Commons file page and the SHA-1 Commons publishes
+       for that file version (the post cover images). Commons is not a git
+       repository, so the pin is the file's own published hash instead of a
+       commit, and it is checked against the committed bytes below. */
+  const up = a.upstream;
+  if (!up || typeof up !== "object") fail(`asset #${i} \`upstream\` must be an object`);
+  const gitFields = ["repository", "commit", "path"].filter((f) => up[f] !== undefined);
+  const commonsFields = ["commons", "sha1"].filter((f) => up[f] !== undefined);
+  let kind;
+  if (gitFields.length && !commonsFields.length) kind = "git";
+  else if (commonsFields.length && !gitFields.length) kind = "commons";
+  else fail(`asset #${i} upstream must be either git (repository, commit, path) or commons (commons, sha1), not both or neither`);
+  if (kind === "git") {
+    for (const field of ["repository", "commit", "path"]) {
+      if (typeof up[field] !== "string" || !up[field]) fail(`asset #${i} upstream is missing \`${field}\``);
     }
-  }
-  /* A branch name is not a retrieval point: it can be rewritten, and would then no
-     longer return the artifact that was reviewed. */
-  if (!/^[a-f0-9]{40}$/.test(a.upstream.commit)) {
-    fail(`asset #${i} upstream.commit must be a full 40-character commit SHA, got "${a.upstream.commit}"`);
+    /* A branch name is not a retrieval point: it can be rewritten, and would then no
+       longer return the artifact that was reviewed. */
+    if (!/^[a-f0-9]{40}$/.test(up.commit)) {
+      fail(`asset #${i} upstream.commit must be a full 40-character commit SHA, got "${up.commit}"`);
+    }
+  } else {
+    if (typeof up.commons !== "string" || !/^File:[^/\\?#]+$/.test(up.commons)) {
+      fail(`asset #${i} upstream.commons must be a Commons file title like "File:Name.jpg", got ${JSON.stringify(up.commons)}`);
+    }
+    if (typeof up.sha1 !== "string" || !/^[a-f0-9]{40}$/.test(up.sha1)) {
+      fail(`asset #${i} upstream.sha1 must be the 40-character SHA-1 Commons publishes for the file`);
+    }
   }
 
   const assetPath = resolve(ROOT, a.file);
@@ -104,10 +125,24 @@ for (const [i, a] of doc.assets.entries()) {
         `and re-establish where the new file came from.`
     );
   }
+  /* A Commons pin is only worth something if the committed bytes are the
+     version Commons published, so compare against its SHA-1 as well as ours.
+     A derived asset (a crop made from that file) has different bytes by
+     design: its upstream SHA-1 names the source, and the sha256 above locks
+     the derived file itself. */
+  if (kind === "commons" && a.derivation === undefined) {
+    const sha1 = createHash("sha1").update(buf).digest("hex");
+    if (sha1 !== up.sha1) {
+      fail(`${a.file} does not match the Commons file version\n    recorded sha1: ${up.sha1}\n    actual sha1:   ${sha1}`);
+    }
+  }
   /* Derived, never stored, so the record cannot disagree with itself. */
-  const url = `https://raw.githubusercontent.com/${a.upstream.repository}/${a.upstream.commit}/${a.upstream.path}`;
-  if (a.upstream.url !== undefined) {
-    fail(`asset #${i} stores an \`upstream.url\`; it is derived from repository/commit/path and must not be recorded separately`);
+  const url =
+    kind === "git"
+      ? `https://raw.githubusercontent.com/${up.repository}/${up.commit}/${up.path}`
+      : `https://commons.wikimedia.org/wiki/${encodeURI(up.commons)}`;
+  if (up.url !== undefined) {
+    fail(`asset #${i} stores an \`upstream.url\`; it is derived from the other upstream fields and must not be recorded separately`);
   }
   console.log(`  ok  ${a.file} (${a.bytes} bytes, ${a.licence})`);
   /* For a derived asset the upstream URL is the SOURCE it was built from, not a

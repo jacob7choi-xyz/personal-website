@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Metadata, ResolvingMetadata } from "next";
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findPost, formatPostDate, posts, SITE_URL, SLUG_PATTERN } from "@/constants";
@@ -39,18 +40,11 @@ function readingMinutes(slug: string): number {
 /* Without this a post would inherit the home page's canonical ("/") and
    og:url from layout.tsx and tell search engines and link previews that it is
    the home page. */
-export async function generateMetadata(
-  { params }: { params: Promise<{ slug: string }> },
-  parent: ResolvingMetadata
-): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const post = load((await params).slug);
-  /* A page that sets its own openGraph loses the site card from
-     src/app/opengraph-image.tsx (no og:image at all; seen on next 16.4.6 on
-     2026-12-05 and on 16.5.0 on 2026-12-09). Writing "/opengraph-image" by hand
-     brought it back but without the cache-busting hash Next adds to file-based
-     images. The resolved parent metadata already holds the hashed URL, so reuse
-     it. check-render asserts a post's og:image equals the home page's. */
-  const siteImages = (await parent).openGraph?.images ?? [];
+  /* No `images` here: every post's card comes from ./opengraph-image.tsx, and
+     an explicit value would override that file (Next's opengraph-image docs,
+     "Page metadata"). */
   const url = `${SITE_URL}/posts/${post.slug}`;
   return {
     title: `${post.title}, Jacob J. Choi`,
@@ -63,7 +57,6 @@ export async function generateMetadata(
       siteName: "Jacob J. Choi",
       type: "article",
       publishedTime: post.date,
-      images: siteImages,
     },
   };
 }
@@ -84,9 +77,33 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <p className="mono meta mt-3" style={{ color: "var(--text-tertiary)" }}>
           <time dateTime={post.date}>{formatPostDate(post.date)}</time> · {minutes} min read
         </p>
+        {/* post-cover and post-credit carry no styles; scripts/check-render.mjs
+            finds the cover and its credit by them. */}
+        {post.cover && (
+          <figure className="post-cover mt-8">
+            <Image
+              src={post.cover.src}
+              alt={post.cover.alt}
+              width={post.cover.width}
+              height={post.cover.height}
+              preload
+              /* MUST match the rendered width. The cover fills the article
+                 column: max-w-3xl (48rem) minus px-8 gutters from md up, and
+                 the viewport minus px-6 gutters below it. Change those classes
+                 on <main> and this has to change with them. */
+              sizes="(min-width: 48rem) 44rem, calc(100vw - 3rem)"
+              className="w-full h-auto"
+            />
+          </figure>
+        )}
         <div className="post-body mt-6">
           <Body />
         </div>
+        {post.cover && (
+          <p className="post-credit body-copy mt-10" style={{ color: "var(--text-secondary)" }}>
+            The image for this post is {post.cover.artist}, <em>{post.cover.title}</em> ({post.cover.year}).
+          </p>
+        )}
       </article>
 
       <footer
