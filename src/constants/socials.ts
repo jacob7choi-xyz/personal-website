@@ -34,6 +34,11 @@ export const socialLinks = [
       url: "https://youtube.com/@jacob7choi",
     }
   ] satisfies readonly SocialLink[];
+
+/* The Substack publication each post is cross-posted to, linked from every
+   post's footer. Kept out of socialLinks, which drives the brand icons on the
+   home page. */
+export const substackUrl = "https://jacob7choi.substack.com/" satisfies `https://${string}`;
   
   export const personalInfo = {
     email: "jacob77choi@gmail.com",

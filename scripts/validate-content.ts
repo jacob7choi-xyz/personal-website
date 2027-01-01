@@ -31,7 +31,7 @@ import {
   pastExperience,
   projects,
 } from "@/constants/experience";
-import { personalInfo, socialLinks } from "@/constants/socials";
+import { personalInfo, socialLinks, substackUrl } from "@/constants/socials";
 import { COVER_PATH_PATTERN, posts, SLUG_PATTERN } from "@/constants/posts";
 import { postBodies } from "@/content/posts";
 import { duplicateHeadingIds } from "@/lib/heading-id";
@@ -96,6 +96,8 @@ try {
     if (list.length === 0) throw new Error(`${name} is empty`);
     walk(list, name);
   }
+  parseHttpsUrl(substackUrl, "substackUrl");
+  checked++;
   console.log(`  ok  ${checked} content link(s) parse as https with no credentials`);
 
   // tech is split on ", " into pills; a stray or doubled comma renders an empty pill.
@@ -168,6 +170,7 @@ try {
     for (const key of ["alt", "artist", "title", "year"] as const) {
       if (c[key].trim() === "") throw new Error(`post "${p.slug}": cover ${key} is empty`);
     }
+    if (c.collection !== undefined && c.collection.trim() === "") throw new Error(`post "${p.slug}": cover collection is empty`);
     const cover = readImage(p.slug, "cover", c.src);
     if (cover.size.width !== c.width || cover.size.height !== c.height) {
       throw new Error(`post "${p.slug}": cover is declared ${c.width}x${c.height} but ${cover.rel} is ${cover.size.width}x${cover.size.height}`);

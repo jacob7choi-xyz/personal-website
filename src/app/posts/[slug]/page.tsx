@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findPost, formatPostDate, posts, SITE_URL, SLUG_PATTERN } from "@/constants";
+import { findPost, formatPostDate, posts, SITE_URL, SLUG_PATTERN, substackUrl } from "@/constants";
 import { postBodies } from "@/content/posts";
 
 /* One post, prerendered at build. Server component with no animation on
@@ -101,7 +101,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         </div>
         {post.cover && (
           <p className="post-credit body-copy mt-10" style={{ color: "var(--text-secondary)" }}>
-            The image for this post is {post.cover.artist}, <em>{post.cover.title}</em> ({post.cover.year}).
+            The image for this post is {post.cover.artist}, <em>{post.cover.title}</em> ({post.cover.year})
+            {post.cover.collection ? `, ${post.cover.collection}` : ""}.
           </p>
         )}
       </article>
@@ -115,6 +116,9 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         </Link>
         <a href="/posts/feed.xml" className="ink-link">
           RSS
+        </a>
+        <a href={substackUrl} target="_blank" rel="noopener noreferrer" className="ink-link">
+          Substack
         </a>
       </footer>
     </main>
