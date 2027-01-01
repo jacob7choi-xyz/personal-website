@@ -23,7 +23,7 @@ export const posts: readonly Post[] = [
     slug: "hyper-optimizing",
     title: "Hyper-Optimizing",
     date: "2026-12-31",
-    summary: "A challenge to myself to learn more with AI, without letting it make me worse.",
+    summary: "A challenge to myself to use AI with intention, without letting it make me worse.",
   },
 ];
 
