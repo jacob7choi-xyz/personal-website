@@ -450,10 +450,40 @@ const POST_PROBE = `(() => {
     titleVisible: h1.length === 1 && h1[0].getBoundingClientRect().height > 0 && Number(getComputedStyle(h1[0]).opacity) === 1,
     bodyBlocks: body ? body.children.length : 0,
     ogImage: document.querySelector('meta[property="og:image"]')?.content ?? null,
+    cover: (() => {
+      const img = document.querySelector('article figure.post-cover img');
+      return img ? { loaded: img.complete && img.naturalWidth > 0, alt: img.getAttribute('alt') ?? '' } : null;
+    })(),
+    credit: document.querySelector('article .post-credit')?.textContent ?? null,
     headings: body ? [...body.querySelectorAll('h2, h3')].map((h) => h.id) : [],
     anchors: body ? [...body.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href').slice(1)) : [],
   };
 })()`;
+
+/* A post's card, fetched from this build by pathname (never from the live
+   domain). Returns the problems found and the bytes. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+async function fetchCard(ogImage) {
+  let where;
+  try {
+    const u = new URL(ogImage);
+    where = `${u.pathname.slice(1)}${u.search}`;
+  } catch {
+    return { problems: [`og:image is not a URL: ${JSON.stringify(ogImage)}`], bytes: null };
+  }
+  const res = await fetch(`${BASE}${where}`).catch((e) => ({ ok: false, status: e.message }));
+  if (!res.ok) return { problems: [`card /${where} returned ${res.status}`], bytes: null };
+  return { problems: [], bytes: Buffer.from(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "", where };
+}
+
+/* The site card: a PNG (full signature and IHDR chunk) of exactly 1200x630,
+   read from the header rather than trusted from the response. */
+function pngCardProblems({ bytes, type, where }) {
+  const isPng = type.startsWith("image/png") && bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE) && bytes.toString("latin1", 12, 16) === "IHDR";
+  if (!isPng) return [`card /${where} is not a PNG (${type})`];
+  const w = bytes.readUInt32BE(16), h = bytes.readUInt32BE(20);
+  return w === 1200 && h === 630 ? [] : [`card /${where} is ${w}x${h}, not 1200x630`];
+}
 
 async function runPostCase(devtoolsPort, path, { motion, width }) {
   const label = `post ${path} ${motion} @ ${width}px`;
@@ -470,10 +500,32 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
   const problems = [];
   if (r.h1s !== 1 || !r.titleVisible) problems.push(`title not rendered once and visible (h1 count ${r.h1s})`);
   if (r.bodyBlocks === 0) problems.push("post body rendered nothing");
-  /* A post shares the site's preview card, so its og:image must be the same URL
-     the home page uses, including the cache-busting hash Next adds to
-     file-based images. Without the hash, link previews can keep showing an old
-     card after it changes. */
+  /* Cover and preview card. Every post has its own card URL, never the home
+     page's. A post WITH a cover must show it loaded, with alt text and a
+     credit, and its card must be a JPEG. A post WITHOUT a cover shows no
+     credit, and its card must be byte for byte the home page's site card, as
+     a 1200x630 PNG. Cards are fetched from this local build by pathname,
+     never from the live domain. */
+  if (r.cover) {
+    if (!r.cover.loaded) problems.push("cover image did not load");
+    if (!r.cover.alt.trim()) problems.push("cover image has no alt text");
+    if (!r.credit || !/^The image for this post is .+\(\d{4}\)\.$/.test(r.credit.trim())) problems.push(`cover credit missing or malformed: ${JSON.stringify(r.credit)}`);
+  } else if (r.credit) {
+    problems.push("post has a cover credit but no cover");
+  }
+  if (!r.ogImage || r.ogImage === homeOgImage) {
+    problems.push(`og:image ${JSON.stringify(r.ogImage)} is not the post's own card`);
+  } else {
+    const card = await fetchCard(r.ogImage);
+    problems.push(...card.problems);
+    if (card.bytes && r.cover) {
+      const isJpeg = card.type.startsWith("image/jpeg") && card.bytes.length > 3 && card.bytes[0] === 0xff && card.bytes[1] === 0xd8 && card.bytes[2] === 0xff;
+      if (!isJpeg) problems.push(`post has a cover but its card /${card.where} is not a JPEG (${card.type})`);
+    } else if (card.bytes) {
+      problems.push(...pngCardProblems(card));
+      if (!card.bytes.equals(homeCardBytes)) problems.push(`post has no cover but its card /${card.where} is not the site card`);
+    }
+  }
   /* Section headings carry ids so a section can be linked to, and an in-page
      link in a post must land on one of them. */
   const missingIds = r.headings.filter((id) => !id).length;
@@ -482,7 +534,6 @@ async function runPostCase(devtoolsPort, path, { motion, width }) {
   if (dupIds.length) problems.push(`post heading ids repeat: ${JSON.stringify(dupIds)}`);
   const deadAnchors = r.anchors.filter((id) => !r.headings.includes(id));
   if (deadAnchors.length) problems.push(`in-page links with no matching heading: ${JSON.stringify(deadAnchors)}`);
-  if (r.ogImage !== homeOgImage) problems.push(`og:image ${JSON.stringify(r.ogImage)} differs from the home page's ${JSON.stringify(homeOgImage)}`);
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
   if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
@@ -513,6 +564,11 @@ const postPaths = sitemapLocs
 const homeHtml = await (await fetch(BASE)).text();
 const homeOgImage = homeHtml.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
 if (!homeOgImage) fail("home page has no og:image");
+const homeCard = await fetchCard(homeOgImage);
+if (homeCard.problems.length) fail(homeCard.problems[0]);
+const homeCardProblems = pngCardProblems(homeCard);
+if (homeCardProblems.length) fail(`home ${homeCardProblems[0]}`);
+const homeCardBytes = homeCard.bytes;
 let postCases = 0;
 if (postPaths.length === 0) {
   console.log("  --   post pages: none in the sitemap, so no post case ran");

@@ -110,7 +110,7 @@ Stop the dev server before running a production build. Building while `next dev`
 .github/workflows/ci.yml        # The gate: lint, types, tests, provenance, build, rendered check, advisories
 docs/AUDIT-2026-07.md           # Canonical audit record
 docs/adr/                       # Architecture decision records
-public/                         # Headshot
+public/                         # Headshot; images/ holds post cover artwork
 scripts/
 ├── generate-signature.cjs      # Offline generator for the signature paths
 ├── GreatVibes.ttf              # Font it reads
@@ -120,8 +120,8 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render
-└── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files)
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render, with a loaded and credited cover where one is set, and each post's link preview card is checked against its cover or the site card
+└── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files, cover and card images)
 src/
 ├── app/
 │   ├── layout.tsx              # Root layout, metadata, canonical, no-JS and print fallbacks, Speed Insights
@@ -134,6 +134,7 @@ src/
 │   ├── sitemap.ts              # Generates /sitemap.xml (home page and every post)
 │   ├── posts/
 │   │   ├── [slug]/page.tsx     # One post, prerendered at build; only listed slugs exist
+│   │   ├── [slug]/opengraph-image.tsx # Each post's link preview card: its cover crop, or the site card
 │   │   └── feed.xml/route.ts   # RSS feed, generated once at build (force-static)
 │   └── globals.css             # Design tokens, component classes, a11y and print
 ├── assets/
@@ -187,6 +188,12 @@ and `npm run validate:content` fails if they disagree:
 2. `src/content/posts/<slug>.mdx`: the body, starting at `##` headings (the
    title comes from `posts.ts`).
 3. One line in `src/content/posts/index.ts` importing that file.
+
+A post can also have cover artwork: a `cover` entry in `posts.ts` naming an
+image in `public/images` and a pre-cropped 1200x630 version for its link
+preview card, both recorded in `scripts/asset-provenance.json`. The cover shows
+under the date and is credited at the end of the post. A post without one uses
+the site card as its preview.
 
 Bodies are compiled to React components at build time by `@next/mdx`, so no post
 reaches the page as an HTML string. A link in a post must be `https`, a path on
