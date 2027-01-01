@@ -587,6 +587,26 @@ const postPaths = sitemapLocs
 const homeHtml = await (await fetch(BASE)).text();
 const homeOgImage = homeHtml.match(/<meta property="og:image" content="([^"]+)"/)?.[1] ?? null;
 if (!homeOgImage) fail("home page has no og:image");
+/* The home page's social icons must include the Substack publication, as an
+   external link that leaves on https for substack.com and opens in a new tab
+   without handing the new page a reference back. Read from the server HTML,
+   which is what no-JS visitors and crawlers get. */
+{
+  const tag = homeHtml.match(/<a\b[^>]*aria-label="Substack"[^>]*>/)?.[0];
+  if (!tag) fail("home page has no Substack icon link");
+  const attr = (name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? null;
+  let host = "";
+  try {
+    const u = new URL(attr("href") ?? "");
+    host = u.protocol === "https:" ? u.hostname : "";
+  } catch {}
+  if (!host.endsWith(".substack.com")) fail(`home Substack icon links to ${JSON.stringify(attr("href"))}, not an https substack.com address`);
+  const rel = (attr("rel") ?? "").split(" ");
+  if (attr("target") !== "_blank" || !rel.includes("noopener") || !rel.includes("noreferrer")) {
+    fail(`home Substack icon must open in a new tab with rel "noopener noreferrer" (target ${JSON.stringify(attr("target"))}, rel ${JSON.stringify(attr("rel"))})`);
+  }
+  console.log("  ok   home: Substack icon links out safely");
+}
 const homeCard = await fetchCard(homeOgImage);
 if (homeCard.problems.length) fail(homeCard.problems[0]);
 const homeCardProblems = pngCardProblems(homeCard);
