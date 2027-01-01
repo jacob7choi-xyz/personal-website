@@ -28,6 +28,7 @@ Six numbered sections after the hero. No slideshow, no dashboard, no filler.
 - **Two voices in the type**: Geist and Geist Mono, one family, for the name, body text, labels and metadata; Fraunces serif for the title line, the motto and item titles
 - **An audio waveform** as the connective motif, a deterministic sum of sines drawn once on load
 - **A self drawing cursive signature** as the footer copyright mark
+- **Seasonal weather in the margins**, following the calendar in Maine: snow in winter, cherry blossom petals in spring, fireflies in summer, falling maple and oval leaves in autumn. Each season starts at midnight in Maine on the day of its equinox or solstice, from the US Naval Observatory's dates for 2027 to 2041; other years use March 20, June 21, September 22 and December 21, which can be a day off. Drawn on a canvas behind the page, only where the side margins are at least 120px wide. Each frame clears the weather from every top-level block of the page, so it stays out from behind text and images; check-render samples the canvas pixels behind them. Its drawing code is a separate chunk, fetched once the browser is idle. In `next dev`, `?season=winter|spring|summer|autumn` previews a season
 
 Design tokens are CSS custom properties in `src/app/globals.css`. Tailwind handles layout, not color.
 
@@ -49,6 +50,7 @@ Typography is one class per role, also in `globals.css`: `.lead`, `.body-copy`, 
 
 - `prefers-reduced-motion`: every animation jumps straight to its final state, with no movement. Content never depends on an animation finishing, with JavaScript disabled too. Enforced in CI by `npm run check:render`, which renders the built site in headless Chrome under reduced motion, without JavaScript and with normal motion, and fails if any section is not fully visible
 - `prefers-contrast: more` (the system "Increase contrast" setting) switches to brighter text tokens on a pure black background
+- The seasonal weather stays off under reduced motion, increased contrast and forced colours, is not printed, and is hidden from assistive technology. It is kept out from behind text because the tertiary text colour has almost no contrast headroom: a snowflake at 1% opacity behind it would take it from 4.55:1 to 4.48:1
 - Print styles strip backgrounds and force black text, including the gradient name
 - Semantic landmarks, a real `h1` to `h3` hierarchy, `aria-label` on every section
 - Visible focus rings on all interactive elements
@@ -91,7 +93,7 @@ npm run verify    # Everything CI runs, chained fail-closed
 ```
 
 `npm run verify` is the canonical local gate. It chains lint, type check, the
-annotated-text compiler tests, the post-link rule tests, the post ordering tests, real-content validation, the asset provenance lock,
+annotated-text compiler tests, the post-link rule tests, the post ordering tests, the seasonal backdrop tests, real-content validation, the asset provenance lock,
 signature reproducibility, the advisory-gate self-tests, the build, the rendered
 visibility check, and the live dependency advisory gate. The rendered check needs
 a local Chrome or Chromium (or `CHROME_PATH`); without one it fails rather than
@@ -120,7 +122,7 @@ scripts/
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate
-├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render, with a loaded and credited cover where one is set, and each post's link preview card is checked against its cover or the site card, and the footer's Substack link opens safely in a new tab
+├── check-render.mjs            # Headless Chrome: every section visible under reduced motion, without JS and in print; no wrapping at 320px; no content past the right edge; site bar links land on ids that exist; the open phone menu stays on screen, closes on Escape and when Tab leaves it, and only one site nav is exposed at a time; post pages render, with a loaded and credited cover where one is set, and each post's link preview card is checked against its cover or the site card, and the footer's Substack link opens safely in a new tab; the seasonal backdrop picks the right season for the date, draws only in the margins (no lit pixel behind any text or image, read from the canvas), survives a long scroll, keeps its place when the window resizes, runs on a post page as well as the home page, ignores the development-only season preview, and stays off on narrow screens, under reduced motion, increased contrast and forced colours, without JavaScript and in print, and turns off when reduced motion is switched on with the page open
 └── validate-content.ts         # Validates the real site copy: annotations, every link, non-empty lists, posts (slugs, dates, files, cover and card images)
 src/
 ├── app/
@@ -144,6 +146,7 @@ src/
 │   └── Geist-OFL.txt
 ├── components/
 │   └── Global/
+│       ├── SeasonalBackdrop.tsx # Canvas behind every page; picks the season, loads the weather once idle
 │       ├── SignatureMark.tsx   # Self drawing footer signature
 │       └── SiteHeader.tsx      # Site bar: name, About/Work/Posts/Contact, a native <details> menu on phones
 ├── content/
@@ -154,6 +157,10 @@ src/
 │   ├── annotated-text.ts       # Compiles bio prose plus annotations into typed segments
 │   ├── annotated-text.test.ts  # Direct tests for that compiler
 │   ├── heading-id.ts           # Section ids for post headings, shared by rendering and validation
+│   ├── seasons.ts              # The season for a date in Maine, from the US Naval Observatory's equinox and solstice days
+│   ├── seasons.test.ts         # Direct tests for the lookup: every boundary through 2041, midnight in Maine versus UTC
+│   ├── weather.ts              # The four looks and the draw loop, kept to the margins
+│   ├── weather.test.ts         # Direct tests for the margin geometry
 │   └── sweep.ts                # The iridescent gradient stops, shared by every TS renderer
 └── constants/
     ├── index.ts                # Barrel exports

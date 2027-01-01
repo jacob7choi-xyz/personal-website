@@ -86,6 +86,9 @@ jobs:
       - name: Test the post ordering
         run: npm run test:posts
 
+      - name: Test the seasonal backdrop logic
+        run: npm run test:backdrop
+
       # A LOCK on the reviewed files, not a live upstream check: assets recorded in
       # scripts/asset-provenance.json must still hash to the reviewed values. It
       # covers exactly what is listed there, so a new asset must be added

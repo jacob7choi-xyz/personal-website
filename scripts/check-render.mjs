@@ -30,7 +30,10 @@ import { join } from "node:path";
 
 const PORT = Number(process.env.CHECK_RENDER_PORT ?? 3217);
 const BASE = `http://127.0.0.1:${PORT}/`;
-const OVERALL_TIMEOUT_MS = 300_000;
+/* The whole run took 139s locally on 2027-01-01 with the backdrop cases,
+   which sample each page for several seconds; 300s left a slow CI runner
+   little room. */
+const OVERALL_TIMEOUT_MS = 600_000;
 /* Generous on purpose: a slow CI runner once took ~12s just for
    `chrome --version`, and a 20s startup budget failed the required check on
    main (2026-10-15) without testing anything. */
@@ -421,6 +424,301 @@ async function runCase(devtoolsPort, { motion, width }) {
   return problems.length === 0;
 }
 
+/* The seasonal backdrop: weather drawn on a fixed canvas behind the page.
+   The rule it must keep is that nothing it draws sits behind text or an
+   image: --text-tertiary has almost no contrast headroom against --bg. So
+   each case reads the canvas pixels and counts lit ones inside the boxes of
+   every text run (Range.getClientRects, not the blocks the backdrop itself
+   steers around) and every image, at the top of the page and at the bottom,
+   several frames apart. It must also draw something where it runs, keep the
+   margins about as full after a long scroll as before it, pick the
+   season for the date, let clicks through, and stay off where it should:
+   narrow viewports, reduced motion, increased contrast, forced colours, no
+   JavaScript, print. Each emulated preference is read back in the page, so a
+   case cannot pass because the emulation did not apply. The date is fixed by
+   replacing Date before any page script runs. The ?season= preview exists
+   only under next dev, so here it must change nothing. */
+const SEASON_DATES = {
+  winter: "2027-01-15T17:00:00Z",
+  spring: "2027-04-15T16:00:00Z",
+  summer: "2027-07-15T16:00:00Z",
+  autumn: "2027-10-15T16:00:00Z",
+};
+const BACKDROP_CASES = [
+  ...Object.keys(SEASON_DATES).map((season) => ({ path: "/", season, width: 1440, motion: "no-preference", runs: true })),
+  { path: "/", season: "winter", width: 1024, motion: "no-preference", runs: true },
+  { path: "/", season: "winter", width: 900, motion: "no-preference", runs: false },
+  { path: "/", season: "winter", width: 390, motion: "no-preference", runs: false },
+  { path: "/", season: "autumn", width: 1440, motion: "reduce", runs: false },
+  { path: "/", season: "autumn", width: 1440, motion: "contrast", runs: false },
+  { path: "/", season: "autumn", width: 1440, motion: "forced", runs: false },
+  { path: "/", season: "winter", width: 1440, motion: "no-preference", runs: true, query: "?season=summer" },
+  { path: "/", season: "autumn", width: 1440, motion: "nojs", runs: false },
+];
+
+const BACKDROP_PROBE = `(async (runs) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const c = document.querySelector('body > canvas.seasonal-backdrop');
+  if (!c) return { found: false };
+  for (let i = 0; i < 100 && runs && !c.hasAttribute('data-running'); i++) await sleep(100);
+  const st = getComputedStyle(c);
+  const link = document.querySelector('body > header a');
+  let clickThrough = null;
+  if (link) {
+    const r = link.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    clickThrough = !!hit && link.contains(hit);
+  }
+  const boxes = () => {
+    const out = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || n.parentElement.closest('script, style, noscript, template')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) out.push([r, n.parentElement.tagName.toLowerCase()]);
+    }
+    for (const el of document.querySelectorAll('img, svg, video, iframe')) out.push([el.getBoundingClientRect(), el.tagName.toLowerCase()]);
+    return out.filter(([r]) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);
+  };
+  const ctx = c.getContext('2d');
+  const scan = () => {
+    const W = c.width, H = c.height;
+    if (!W || !H) return { lit: 0, behind: 0, where: null, boxes: 0 };
+    const k = W / c.clientWidth;
+    const a = ctx.getImageData(0, 0, W, H).data;
+    let lit = 0;
+    for (let i = 3; i < a.length; i += 4) if (a[i]) lit++;
+    let behind = 0, where = null;
+    const bs = boxes();
+    for (const [r, tag] of bs) {
+      const x0 = Math.max(0, Math.floor(r.left * k)), x1 = Math.min(W, Math.ceil(r.right * k));
+      const y0 = Math.max(0, Math.floor(r.top * k)), y1 = Math.min(H, Math.ceil(r.bottom * k));
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (a[(y * W + x) * 4 + 3]) { behind++; where ??= tag + ' at ' + x + ',' + y; }
+    }
+    return { lit, behind, where, boxes: bs.length };
+  };
+  const samples = [];
+  const litAt = [];
+  document.documentElement.style.scrollBehavior = 'auto';
+  for (const y of [0, document.documentElement.scrollHeight]) {
+    scrollTo(0, y);
+    await sleep(400);
+    let lit = 0;
+    for (let i = 0; i < 6; i++) {
+      const s = scan();
+      samples.push(s);
+      lit += s.lit;
+      await sleep(450);
+    }
+    litAt.push(lit);
+  }
+  return {
+    found: true,
+    season: c.dataset.season ?? null,
+    running: c.hasAttribute('data-running'),
+    ariaHidden: c.getAttribute('aria-hidden'),
+    position: st.position,
+    pointerEvents: st.pointerEvents,
+    zIndex: st.zIndex,
+    clickThrough,
+    lit: samples.reduce((s, x) => s + x.lit, 0),
+    litTop: litAt[0],
+    litBottom: litAt[1],
+    behind: samples.reduce((s, x) => s + x.behind, 0),
+    where: samples.find((x) => x.where)?.where ?? null,
+    boxes: Math.min(...samples.map((x) => x.boxes)),
+    emulated: {
+      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      contrast: matchMedia('(prefers-contrast: more)').matches,
+      forced: matchMedia('(forced-colors: active)').matches,
+    },
+  };
+})`;
+
+const FAKE_DATE = (iso) => `(() => {
+  const T = Date.parse(${JSON.stringify(iso)});
+  const Real = Date;
+  const offset = T - Real.now();
+  globalThis.Date = class extends Real {
+    constructor(...args) { if (args.length) super(...args); else super(Real.now() + offset); }
+    static now() { return Real.now() + offset; }
+  };
+})();`;
+
+async function runBackdropCase(devtoolsPort, { path, season, width, motion, runs, query = "" }) {
+  const label = `backdrop ${path}${query} ${season} ${motion} @ ${width}px`;
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Page.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
+  if (motion === "nojs") await page.send("Emulation.setScriptExecutionDisabled", { value: true });
+  await page.send("Emulation.setEmulatedMedia", {
+    media: "",
+    features: [
+      { name: "prefers-reduced-motion", value: motion === "reduce" ? "reduce" : "no-preference" },
+      { name: "prefers-contrast", value: motion === "contrast" ? "more" : "no-preference" },
+      { name: "forced-colors", value: motion === "forced" ? "active" : "none" },
+    ],
+  });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_DATE(SEASON_DATES[season]) });
+  await page.send("Page.navigate", { url: `${BASE}${path.slice(1)}${query}` });
+  await sleep(2500);
+  const problems = [];
+  let r;
+  if (motion === "nojs") {
+    /* Page scripts are off, so nothing can have drawn; the markup is read
+       directly (DevTools evaluation still runs with page scripts disabled). */
+    r = await page.evaluate(`(() => {
+      const c = document.querySelector('body > canvas.seasonal-backdrop');
+      return c ? { found: true, running: c.hasAttribute('data-running'), season: c.dataset.season ?? null, lit: 0, behind: 0 } : { found: false };
+    })()`);
+    if (r.found && r.season !== null) problems.push(`season ${JSON.stringify(r.season)} set without JavaScript`);
+  } else {
+    r = await page.evaluate(`${BACKDROP_PROBE}(${runs})`);
+  }
+  await page.close();
+  if (!r.found) {
+    problems.push("no backdrop canvas");
+  } else {
+    if (r.running !== runs) problems.push(`backdrop ${r.running ? "running" : "not running"}, expected ${runs ? "running" : "off"}`);
+    if (r.behind) problems.push(`${r.behind} lit backdrop pixel(s) behind text or an image, first: ${r.where}`);
+    if (motion !== "nojs") {
+      if (r.season !== season) problems.push(`season ${JSON.stringify(r.season)} for ${SEASON_DATES[season]}, expected ${season}`);
+      if (runs && r.lit === 0) problems.push("backdrop is running but drew nothing");
+      /* Scrolling shifts near particles with the page. One long scroll (top to
+         bottom in a frame) must not strand them off screen: measured on a
+         6000px page over the 3s after the scroll, weather that was not wrapped
+         back in kept 17-26% of its lit pixels, wrapped weather 101-119%.
+         Judged on winter at 1440px only, whose 40-odd flakes give a stable
+         ratio. Over 15 runs each of the current and the previous engine, the
+         ratio at 1440px stayed at 0.79 or above, while at 1024px (about 15
+         flakes) 2 of 15 runs of each fell below 0.7. Unwrapped weather
+         measured 0.44 at 1440px. The few leaves or blinking fireflies vary
+         too much from run to run. */
+      if (runs && season === "winter" && width === 1440 && r.litBottom < 0.7 * r.litTop) problems.push(`a long scroll left weather off screen: ${r.litBottom} lit px after it, ${r.litTop} before`);
+      if (!runs && r.lit) problems.push(`backdrop is off but ${r.lit} pixel(s) are lit`);
+      if (r.boxes === 0) problems.push("found no text to check against, so the check cannot judge");
+      if (r.ariaHidden !== "true") problems.push(`canvas aria-hidden is ${JSON.stringify(r.ariaHidden)}`);
+      if (r.position !== "fixed" || r.pointerEvents !== "none" || r.zIndex !== "-1") problems.push(`canvas is ${r.position}, pointer-events ${r.pointerEvents}, z-index ${r.zIndex}; expected fixed, none, -1`);
+      if (r.clickThrough !== true) problems.push("a site bar link is not the element under its own centre");
+      const want = { reduce: motion === "reduce", contrast: motion === "contrast", forced: motion === "forced" };
+      if (JSON.stringify(r.emulated) !== JSON.stringify(want)) problems.push(`emulated preferences ${JSON.stringify(r.emulated)}, expected ${JSON.stringify(want)}, so the case cannot judge`);
+    }
+  }
+  const unexpected = page.consoleLines.filter((line) => !EXPECTED_CONSOLE.some((ok) => line.startsWith(ok)));
+  if (unexpected.length) problems.push(`unexpected console output: ${JSON.stringify(unexpected.slice(0, 3))}`);
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} ${label}: ${r.found ? `${r.running ? "running" : "off"}, ${r.lit} lit px sampled (${r.litTop ?? 0} top, ${r.litBottom ?? 0} bottom), ${r.behind} behind content` : "no canvas"}`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
+/* Turning reduced motion on while the page is open stops the weather and
+   clears it, without a reload. */
+async function checkBackdropStopsOnChange(devtoolsPort) {
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_DATE(SEASON_DATES.winter) });
+  await page.send("Page.navigate", { url: BASE });
+  const state = `(() => {
+    const c = document.querySelector('body > canvas.seasonal-backdrop');
+    if (!c) return null;
+    const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let lit = 0;
+    for (let i = 3; i < a.length; i += 4) if (a[i]) lit++;
+    return { running: c.hasAttribute('data-running'), lit, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  })()`;
+  let before = null;
+  for (let i = 0; i < 40 && !before?.running; i++) {
+    await sleep(250);
+    before = await page.evaluate(state);
+  }
+  await page.send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await sleep(1000);
+  const after = await page.evaluate(state);
+  await page.close();
+  const problems = [];
+  if (!before?.running || !before.lit) problems.push(`weather never started before the change (${JSON.stringify(before)}), so the check cannot judge`);
+  else if (!after?.reduce) problems.push("reduced motion did not apply, so the check cannot judge");
+  else if (after.running || after.lit) problems.push(`still ${after.running ? "running" : "stopped"} with ${after.lit} lit px after reduced motion was turned on`);
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} backdrop / turns off when reduced motion is turned on: before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
+/* A resize keeps the weather where it is: dragging the window edge must not
+   reshuffle it. Judged by the share of lit 16px cells two readings have in
+   common. Measured on winter at 1440px (5 runs each): two frames 60ms apart
+   with no resize shared 0.64-0.73; across a 20px resize, code that re-placed
+   every particle shared 0.00-0.03, code that keeps them shared 0.62-0.82. */
+async function checkBackdropKeepsOnResize(devtoolsPort) {
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_DATE(SEASON_DATES.winter) });
+  await page.send("Page.navigate", { url: BASE });
+  const cells = `(() => {
+    const c = document.querySelector('body > canvas.seasonal-backdrop');
+    if (!c || !c.hasAttribute('data-running')) return null;
+    const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set();
+    for (let y = 0; y < c.height; y += 2) {
+      for (let x = 0; x < c.width; x += 2) if (a[(y * c.width + x) * 4 + 3] > 8) seen.add(((y / 16) | 0) * 100000 + ((x / 16) | 0));
+    }
+    return [...seen];
+  })()`;
+  let started = null;
+  for (let i = 0; i < 40 && !started; i++) {
+    await sleep(250);
+    started = await page.evaluate(cells);
+  }
+  await sleep(1500);
+  const a = await page.evaluate(cells);
+  await sleep(60);
+  const b = await page.evaluate(cells);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 880, deviceScaleFactor: 1, mobile: false });
+  await sleep(60);
+  const c = await page.evaluate(cells);
+  await page.close();
+  const shared = (x, y) => {
+    const xs = new Set(x);
+    const both = y.filter((k) => xs.has(k)).length;
+    return both / (xs.size + y.length - both);
+  };
+  const problems = [];
+  let detail = "";
+  if (!a?.length || !b?.length || !c?.length) {
+    problems.push("weather was not running and drawing at all three readings, so the check cannot judge");
+  } else {
+    const still = shared(a, b);
+    const resized = shared(b, c);
+    detail = `shared ${still.toFixed(2)} without a resize, ${resized.toFixed(2)} across one`;
+    if (still < 0.3) problems.push("two frames without a resize barely overlap, so the check cannot judge");
+    else if (resized < 0.3) problems.push("a resize reshuffled the weather");
+  }
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} backdrop / keeps its place on resize @ 1440px: ${detail}`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
+/* Print hides the backdrop outright. */
+async function checkBackdropPrint(devtoolsPort) {
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setEmulatedMedia", { media: "print", features: [] });
+  await page.send("Page.navigate", { url: BASE });
+  await sleep(2500);
+  const display = await page.evaluate(`(() => { const c = document.querySelector('body > canvas.seasonal-backdrop'); return c ? getComputedStyle(c).display : null; })()`);
+  await page.close();
+  const ok = display === "none";
+  console.log(`  ${ok ? "ok  " : "FAIL"} backdrop / print @ 1440px: display ${display}`);
+  return ok;
+}
+
 const chromePath = findChrome();
 if (!chromePath) fail("no Chrome or Chromium found; set CHROME_PATH");
 /* Logged so a green CI job is evidence of WHAT ran, not only that it passed. */
@@ -435,6 +733,13 @@ let allOk = true;
 for (const c of CASES) {
   allOk = (await runCase(devtoolsPort, c)) && allOk;
 }
+for (const c of BACKDROP_CASES) {
+  allOk = (await runBackdropCase(devtoolsPort, c)) && allOk;
+}
+allOk = (await checkBackdropPrint(devtoolsPort)) && allOk;
+allOk = (await checkBackdropStopsOnChange(devtoolsPort)) && allOk;
+allOk = (await checkBackdropKeepsOnResize(devtoolsPort)) && allOk;
+let backdropCases = BACKDROP_CASES.length + 3;
 
 /* Post pages (/posts/<slug>). They carry no animation, so the risk is not a
    hidden reveal but a broken layout: the title and body must render, nothing
@@ -620,6 +925,10 @@ if (postPaths.length === 0) {
     allOk = (await runPostCase(devtoolsPort, postPaths[0], c)) && allOk;
     postCases++;
   }
+  /* Post pages carry the weather too, around a different layout (title,
+     cover, long prose), so the pixel check runs on one as well. */
+  allOk = (await runBackdropCase(devtoolsPort, { path: postPaths[0], season: "autumn", width: 1440, motion: "no-preference", runs: true })) && allOk;
+  backdropCases++;
 }
 
 cleanup();
@@ -627,5 +936,5 @@ if (!allOk) {
   console.error("check-render: FAIL");
   process.exit(1);
 }
-console.log(`check-render: PASS (${CASES.length} home cases, ${postCases} post cases)`);
+console.log(`check-render: PASS (${CASES.length} home cases, ${backdropCases} backdrop cases, ${postCases} post cases)`);
 process.exit(0);
