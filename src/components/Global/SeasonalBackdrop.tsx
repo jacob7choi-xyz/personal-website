@@ -14,8 +14,7 @@ import { parseSeason, seasonOn, type Season } from "@/lib/seasons";
    It stays off for visitors who ask for reduced motion, increased contrast or
    forced colours, and turns off if they change that setting while the page is
    open. The drawing code (src/lib/weather.ts) is a separate chunk, fetched
-   only once the browser is idle, so it never competes with the page's own
-   first paint. Print hides the canvas (globals.css). */
+   only once the browser is idle. Print hides the canvas (globals.css). */
 
 const QUIET = "(prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active)";
 

@@ -1,13 +1,14 @@
 /* Seasonal weather, drawn on a canvas behind the page: snow in winter, cherry
    blossom petals in spring, fireflies in summer, falling leaves in autumn.
 
-   The weather stays in the side margins and never sits behind text.
+   The weather stays in the side margins, out from behind text and images.
    --text-tertiary is 4.55:1 against --bg, just above the 4.5:1 floor for
-   small text: a snowflake at 1% opacity behind it already takes it to 4.48:1.
-   Every frame therefore fades the weather out over FEATHER
-   px toward each block of content, then clears the blocks themselves to the
-   device pixel. A block is any visible element child of <body>, so new page
-   furniture is kept clear without being listed here. Where the margins beside
+   small text, and a snowflake at 1% opacity behind it computes to 4.48:1.
+   Every frame therefore fades the weather out over FEATHER px toward each
+   block of content, then clears the blocks themselves to the device pixel. A
+   block is any visible element child of <body>, so new page furniture is
+   covered without being listed here. Content positioned outside its block's
+   box (absolute or fixed overflow) is not covered. Where the margins beside
    <main> are narrower than MIN_MARGIN (phones, small tablets) nothing is drawn
    and no frame is scheduled.
 
