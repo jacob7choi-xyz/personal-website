@@ -116,7 +116,7 @@ scripts/
 ├── GreatVibes.ttf              # Font it reads
 ├── GreatVibes-OFL.txt          # Its licence, which must travel with the font
 ├── GreatVibes-PROVENANCE.md    # Where the font came from, pinned upstream and hashes
-├── asset-provenance.json       # Recorded hashes for the committed third-party fonts and licences
+├── asset-provenance.json       # Recorded hashes for the committed third-party fonts, licences and post cover images
 ├── verify-provenance.mjs       # Asset lock: committed files must match the record
 ├── audit-check.mjs             # Fail-closed dependency advisory gate
 ├── audit-check.test.mjs        # Adversarial fixtures for that gate

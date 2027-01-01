@@ -1,5 +1,5 @@
 {
-  "note": "Recorded provenance for the third-party font files and their licences committed to this repository, checked by scripts/verify-provenance.mjs. Owner-created assets (the headshot, the favicon) have no upstream to pin and are not recorded here. This is a LOCK, not a live upstream check: it proves each committed file still hashes to the value that was reviewed, so an asset cannot be swapped without a visible edit here. The upstream relationship itself was established by hand at review time. The retrieval URL is deliberately NOT stored; it is derived from repository + commit + path so the record cannot contradict itself. The commit is pinned and must be a full SHA, because a branch can be rewritten and would then no longer return the reviewed artifact.",
+  "note": "Recorded provenance for the third-party font files, their licences and the post cover images committed to this repository, checked by scripts/verify-provenance.mjs. Owner-created assets (the headshot, the favicon) have no upstream to pin and are not recorded here. This is a LOCK, not a live upstream check: it proves each committed file still hashes to the value that was reviewed, so an asset cannot be swapped without a visible edit here. The upstream relationship itself was established by hand at review time. The retrieval URL is deliberately NOT stored; it is derived from repository + commit + path so the record cannot contradict itself. The commit is pinned and must be a full SHA, because a branch can be rewritten and would then no longer return the reviewed artifact. Cover images come from Wikimedia Commons, which is not a git repository: they are pinned by the Commons file title and the SHA-1 Commons publishes for that file version, and the verifier checks the committed bytes against that SHA-1.",
   "assets": [
     {
       "file": "scripts/GreatVibes.ttf",
@@ -79,6 +79,18 @@
       "licence": "SIL Open Font License 1.1",
       "reviewed": "2026-10-16",
       "why": "The OFL requires the licence to accompany the font. Taken from the same upstream commit as the binary. Declares no Reserved Font Name."
+    },
+    {
+      "file": "public/images/bruegel-land-of-cockaigne-1567.jpg",
+      "sha256": "7ca935689a88b807aaea40f33a62c5fd7121b09cea25e0378405f766a91604dd",
+      "bytes": 177412,
+      "upstream": {
+        "commons": "File:Pieter_Bruegel_the_Elder_-_The_Land_of_Cockaigne_-_WGA3507.jpg",
+        "sha1": "e5e9cc684ed00f2a935027f6a89a77553e30bc1e"
+      },
+      "licence": "Public domain (Wikimedia Commons: faithful reproduction of a 1567 two-dimensional work)",
+      "reviewed": "2026-12-31",
+      "why": "Cover image and link preview card for the post hyper-optimizing. Pieter Bruegel the Elder, The Land of Cockaigne (1567), Alte Pinakothek, Munich. This Web Gallery of Art scan is used rather than the museum's own download, which is CC BY-SA 4.0, or a GFDL scan on Commons. Licence read from the Commons API on 2026-12-31 (LicenseShortName: Public domain, Copyrighted: False)."
     }
   ]
 }
