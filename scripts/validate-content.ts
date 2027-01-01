@@ -32,7 +32,7 @@ import {
   projects,
 } from "@/constants/experience";
 import { personalInfo, socialLinks } from "@/constants/socials";
-import { posts, SLUG_PATTERN } from "@/constants/posts";
+import { COVER_PATH_PATTERN, posts, SLUG_PATTERN } from "@/constants/posts";
 import { postBodies } from "@/content/posts";
 import { duplicateHeadingIds } from "@/lib/heading-id";
 import { readdirSync, readFileSync } from "node:fs";
@@ -138,6 +138,48 @@ try {
     if (dupes.length) throw new Error(`post "${slug}" has headings that share an id: ${dupes.join(", ")}`);
   }
   console.log(`  ok  ${posts.length} post(s): slugs, dates, body files and body imports agree`);
+
+  /* Post covers. Both files are served from public/, so a wrong path is a
+     broken image on the live page or a broken link preview; the declared cover
+     size drives next/image's aspect ratio, so a wrong number distorts the
+     layout with no error; and the card must be exactly the 1200x630 the
+     preview metadata declares. Third-party artwork must also be in the
+     provenance lock, the same as the fonts. */
+  const provenance = JSON.parse(readFileSync(path.join(process.cwd(), "scripts", "asset-provenance.json"), "utf8")) as {
+    assets: { file: string }[];
+  };
+  const locked = new Set(provenance.assets.map((a) => a.file));
+  const readImage = (slug: string, role: string, src: string) => {
+    if (!COVER_PATH_PATTERN.test(src)) throw new Error(`post "${slug}": ${role} "${src}" must be /images/<lowercase-name>.jpg`);
+    const rel = `public${src}`;
+    let buf: Buffer;
+    try {
+      buf = readFileSync(path.join(process.cwd(), rel));
+    } catch {
+      throw new Error(`post "${slug}": ${role} ${rel} does not exist`);
+    }
+    if (!locked.has(rel)) throw new Error(`post "${slug}": ${role} ${rel} is not recorded in scripts/asset-provenance.json`);
+    return { rel, size: jpegSize(buf, rel) };
+  };
+  let covers = 0;
+  for (const p of posts) {
+    const c = p.cover;
+    if (!c) continue;
+    for (const key of ["alt", "artist", "title", "year"] as const) {
+      if (c[key].trim() === "") throw new Error(`post "${p.slug}": cover ${key} is empty`);
+    }
+    const cover = readImage(p.slug, "cover", c.src);
+    if (cover.size.width !== c.width || cover.size.height !== c.height) {
+      throw new Error(`post "${p.slug}": cover is declared ${c.width}x${c.height} but ${cover.rel} is ${cover.size.width}x${cover.size.height}`);
+    }
+    if (c.card === c.src) throw new Error(`post "${p.slug}": cover card must be its own 1200x630 crop, not the cover file`);
+    const card = readImage(p.slug, "card", c.card);
+    if (card.size.width !== 1200 || card.size.height !== 630) {
+      throw new Error(`post "${p.slug}": card ${card.rel} is ${card.size.width}x${card.size.height}, not 1200x630`);
+    }
+    covers++;
+  }
+  console.log(`  ok  ${covers} post cover(s): cover and card present, locked, sizes match`);
 } catch (e) {
   failed = true;
   console.error("validate-content: FAIL");
@@ -146,3 +188,33 @@ try {
 
 if (failed) process.exit(1);
 console.log("validate-content: PASS (real site copy is valid)");
+
+/** Pixel size from a JPEG's start-of-frame marker. Throws rather than guessing
+    on anything it cannot read, so a truncated or mislabelled file fails. */
+function jpegSize(buf: Buffer, name: string): { width: number; height: number } {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Error(`${name} is not a JPEG`);
+  let i = 2;
+  while (i + 1 < buf.length) {
+    if (buf[i] !== 0xff) throw new Error(`${name}: malformed JPEG marker at byte ${i}`);
+    const marker = buf[i + 1];
+    if (marker === 0xff) {
+      i += 1; // fill byte before a marker
+      continue;
+    }
+    if (marker === 0xd9 || marker === 0xda) break; // end of image, or start of scan with no frame yet
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      i += 2; // markers with no length field
+      continue;
+    }
+    if (i + 4 > buf.length) break;
+    const length = buf.readUInt16BE(i + 2);
+    if (length < 2) throw new Error(`${name}: malformed JPEG segment length at byte ${i}`);
+    /* SOF0..SOF15 carry the size; C4 (Huffman), C8 (reserved) and CC (arithmetic) do not. */
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (i + 9 > buf.length) break;
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + length;
+  }
+  throw new Error(`${name}: no JPEG frame header found`);
+}

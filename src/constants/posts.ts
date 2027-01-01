@@ -14,9 +14,33 @@ export type Post = {
   date: string;
   /** One or two sentences, used for the link preview and the feed. */
   summary: string;
+  /** Optional cover artwork: shown under the date and credited at the end of
+      the post, with a pre-cropped 1200x630 version as its link preview card.
+      Both files live in public/images and must be recorded in
+      scripts/asset-provenance.json; width and height are the cover file's own
+      pixel size. validate-content checks all of that. */
+  cover?: PostCover;
+};
+
+type PostCover = {
+  /** Site path of the cover, /images/<name>.jpg */
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  artist: string;
+  title: string;
+  year: string;
+  /** Site path of the 1200x630 link preview crop, /images/<name>.jpg */
+  card: string;
 };
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A cover or card path: one lowercase file directly under public/images. It
+    is joined onto a filesystem path at build time, so it admits no separators
+    or dots beyond the extension. */
+export const COVER_PATH_PATTERN = /^\/images\/[a-z0-9-]+\.jpg$/;
 
 export const posts: readonly Post[] = [
   {
@@ -24,6 +48,16 @@ export const posts: readonly Post[] = [
     title: "Hyper-Optimizing",
     date: "2026-12-31",
     summary: "A challenge to myself to use AI with intention, without letting it make me worse.",
+    cover: {
+      src: "/images/bruegel-land-of-cockaigne-1567.jpg",
+      width: 1300,
+      height: 873,
+      alt: "Pieter Bruegel the Elder's painting The Land of Cockaigne: three men lie on the ground beneath a tree ringed by a table of food.",
+      artist: "Pieter Bruegel the Elder",
+      title: "The Land of Cockaigne",
+      year: "1567",
+      card: "/images/bruegel-land-of-cockaigne-1567-card.jpg",
+    },
   },
 ];
 
