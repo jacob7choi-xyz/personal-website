@@ -5,7 +5,11 @@ import { defineAnnotatedProse } from "@/lib/annotated-text";
    exhaustiveness-checked against this union: adding a name here without a
    registry entry fails the build, and a registry key that is not a SocialName
    fails too. That replaces a runtime fallback with a compile-time contract. */
-export type SocialName = "GitHub" | "LinkedIn" | "X" | "Instagram" | "YouTube";
+export type SocialName = "GitHub" | "LinkedIn" | "X" | "Instagram" | "YouTube" | "Substack";
+
+/* The Substack publication each post is cross-posted to. Shared by the home
+   page icon below and the footer of every post. */
+export const substackUrl = "https://jacob7choi.substack.com/" satisfies `https://${string}`;
 
 type SocialLink = {
   name: SocialName;
@@ -32,13 +36,13 @@ export const socialLinks = [
     {
       name: "YouTube",
       url: "https://youtube.com/@jacob7choi",
+    },
+    {
+      name: "Substack",
+      url: substackUrl,
     }
   ] satisfies readonly SocialLink[];
 
-/* The Substack publication each post is cross-posted to, linked from every
-   post's footer. Kept out of socialLinks, which drives the brand icons on the
-   home page. */
-export const substackUrl = "https://jacob7choi.substack.com/" satisfies `https://${string}`;
   
   export const personalInfo = {
     email: "jacob77choi@gmail.com",
