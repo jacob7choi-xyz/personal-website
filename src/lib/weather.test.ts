@@ -10,7 +10,7 @@
  *   npm run test:backdrop
  */
 
-import { marginStrips, MIN_MARGIN, particleCount, pickX, roundOut, wrapInto, type Rect } from "./weather";
+import { marginStrips, MIN_MARGIN, outOfPlay, particleCount, pickX, roundOut, wrapInto, type Rect } from "./weather";
 
 let failed = 0;
 
@@ -60,6 +60,25 @@ console.log("pickX");
   const narrow = marginStrips(1008, { left: 120, right: 888 });
   const atEdge = pickX(narrow, largest);
   check("rounding at the largest draw stops at the right edge", atEdge <= 1008 && atEdge >= 888, String(atEdge));
+}
+
+console.log("outOfPlay");
+{
+  const column = { left: 336, right: 1104 };
+  const at = (x: number, size = 10) => outOfPlay({ x, size }, 1440, column);
+  check("in the left margin, in play", !at(200));
+  check("in the right margin, in play", !at(1300));
+  check("straddling the left column edge, in play", !at(336));
+  check("straddling the right column edge, in play", !at(1100));
+  check("wholly inside the column, out", at(720));
+  check("just inside the column by more than its size, out", at(347));
+  check("within its size of the column edge, in play", !at(345));
+  check("off the left side by up to twice its size, in play", !at(-20));
+  check("off the left side by more, out", at(-21));
+  check("off the right side by up to twice its size, in play", !at(1460));
+  check("off the right side by more, out", at(1461));
+  check("a narrower window puts the old right margin off screen", outOfPlay({ x: 1300, size: 10 }, 1100, { left: 166, right: 934 }));
+  check("a wider window can bring the column over a flake", outOfPlay({ x: 1150, size: 10 }, 1920, { left: 576, right: 1344 }));
 }
 
 console.log("particleCount");

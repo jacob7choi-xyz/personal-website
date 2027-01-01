@@ -61,6 +61,15 @@ export function pickX(strips: readonly Strip[], rng: Rng): number {
   return last ? last.right : 0;
 }
 
+/* True once a particle can no longer be seen in the margins: past either side
+   of the screen by more than twice its size, or wholly inside the content
+   column. One straddling the column edge is still in play. */
+export function outOfPlay(p: { x: number; size: number }, width: number, column: Strip): boolean {
+  const pad = p.size * 2;
+  if (p.x < -pad || p.x > width + pad) return true;
+  return p.x - p.size > column.left && p.x + p.size < column.right;
+}
+
 /* `density` is particles per 100,000 px² of margin, at most `max`. */
 export function particleCount(density: number, max: number, strips: readonly Strip[], height: number): number {
   const area = strips.reduce((sum, s) => sum + (s.right - s.left), 0) * height;
@@ -461,7 +470,9 @@ export function startWeather(canvas: HTMLCanvasElement, season: Season, rng: Rng
     }
     const want = particleCount(look.density, look.max, strips, height);
     particles.length = Math.min(particles.length, want);
-    for (const p of particles) place(p, true);
+    /* A resize keeps every particle still in play where it is, so dragging
+       the window edge does not reshuffle the weather. */
+    for (const p of particles) if (outOfPlay(p, width, column)) place(p, true);
     while (particles.length < want) {
       const p = blank();
       place(p, true);
@@ -473,7 +484,6 @@ export function startWeather(canvas: HTMLCanvasElement, season: Season, rng: Rng
     const wind = look.wind(t);
     const scrolled = window.scrollY - lastScroll;
     lastScroll = window.scrollY;
-    const inColumn = (p: Particle) => p.x - p.size > column.left && p.x + p.size < column.right;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -490,7 +500,7 @@ export function startWeather(canvas: HTMLCanvasElement, season: Season, rng: Rng
       const bob = look.blinks ? Math.sin(p.phase * 0.7 + p.rot) * p.sway * 0.6 : 0;
       p.y += (p.fall + bob) * dt - scrolled * 0.25 * p.depth;
       const pad = p.size * 2;
-      if (p.x < -pad || p.x > width + pad || inColumn(p)) {
+      if (outOfPlay(p, width, column)) {
         place(p, false);
         continue;
       }

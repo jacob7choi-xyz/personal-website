@@ -644,6 +644,62 @@ async function checkBackdropStopsOnChange(devtoolsPort) {
   return problems.length === 0;
 }
 
+/* A resize keeps the weather where it is: dragging the window edge must not
+   reshuffle it. Judged by the share of lit 16px cells two readings have in
+   common. Measured on winter at 1440px (5 runs each): two frames 60ms apart
+   with no resize shared 0.64-0.73; across a 20px resize, code that re-placed
+   every particle shared 0.00-0.03, code that keeps them shared 0.62-0.82. */
+async function checkBackdropKeepsOnResize(devtoolsPort) {
+  const page = await openPage(devtoolsPort);
+  await page.send("Runtime.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FAKE_DATE(SEASON_DATES.winter) });
+  await page.send("Page.navigate", { url: BASE });
+  const cells = `(() => {
+    const c = document.querySelector('body > canvas.seasonal-backdrop');
+    if (!c || !c.hasAttribute('data-running')) return null;
+    const a = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set();
+    for (let y = 0; y < c.height; y += 2) {
+      for (let x = 0; x < c.width; x += 2) if (a[(y * c.width + x) * 4 + 3] > 8) seen.add(((y / 16) | 0) * 100000 + ((x / 16) | 0));
+    }
+    return [...seen];
+  })()`;
+  let started = null;
+  for (let i = 0; i < 40 && !started; i++) {
+    await sleep(250);
+    started = await page.evaluate(cells);
+  }
+  await sleep(1500);
+  const a = await page.evaluate(cells);
+  await sleep(60);
+  const b = await page.evaluate(cells);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 880, deviceScaleFactor: 1, mobile: false });
+  await sleep(60);
+  const c = await page.evaluate(cells);
+  await page.close();
+  const shared = (x, y) => {
+    const xs = new Set(x);
+    const both = y.filter((k) => xs.has(k)).length;
+    return both / (xs.size + y.length - both);
+  };
+  const problems = [];
+  let detail = "";
+  if (!a?.length || !b?.length || !c?.length) {
+    problems.push("weather was not running and drawing at all three readings, so the check cannot judge");
+  } else {
+    const still = shared(a, b);
+    const resized = shared(b, c);
+    detail = `shared ${still.toFixed(2)} without a resize, ${resized.toFixed(2)} across one`;
+    if (still < 0.3) problems.push("two frames without a resize barely overlap, so the check cannot judge");
+    else if (resized < 0.3) problems.push("a resize reshuffled the weather");
+  }
+  console.log(`  ${problems.length ? "FAIL" : "ok  "} backdrop / keeps its place on resize @ 1440px: ${detail}`);
+  for (const p of problems) console.log(`         ${p}`);
+  return problems.length === 0;
+}
+
 /* Print hides the backdrop outright. */
 async function checkBackdropPrint(devtoolsPort) {
   const page = await openPage(devtoolsPort);
@@ -678,6 +734,8 @@ for (const c of BACKDROP_CASES) {
 }
 allOk = (await checkBackdropPrint(devtoolsPort)) && allOk;
 allOk = (await checkBackdropStopsOnChange(devtoolsPort)) && allOk;
+allOk = (await checkBackdropKeepsOnResize(devtoolsPort)) && allOk;
+const backdropCases = BACKDROP_CASES.length + 3;
 
 /* Post pages (/posts/<slug>). They carry no animation, so the risk is not a
    hidden reveal but a broken layout: the title and body must render, nothing
@@ -870,5 +928,5 @@ if (!allOk) {
   console.error("check-render: FAIL");
   process.exit(1);
 }
-console.log(`check-render: PASS (${CASES.length} home cases, ${BACKDROP_CASES.length + 2} backdrop cases, ${postCases} post cases)`);
+console.log(`check-render: PASS (${CASES.length} home cases, ${backdropCases} backdrop cases, ${postCases} post cases)`);
 process.exit(0);
