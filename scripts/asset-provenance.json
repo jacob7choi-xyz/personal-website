@@ -1,5 +1,5 @@
 {
-  "note": "Recorded provenance for the third-party font files, their licences and the post cover images committed to this repository, checked by scripts/verify-provenance.mjs. Owner-created assets (the headshot, the favicon) have no upstream to pin and are not recorded here. This is a LOCK, not a live upstream check: it proves each committed file still hashes to the value that was reviewed, so an asset cannot be swapped without a visible edit here. The upstream relationship itself was established by hand at review time. The retrieval URL is deliberately NOT stored; it is derived from repository + commit + path so the record cannot contradict itself. The commit is pinned and must be a full SHA, because a branch can be rewritten and would then no longer return the reviewed artifact. Cover images come from Wikimedia Commons, which is not a git repository: they are pinned by the Commons file title and the SHA-1 Commons publishes for that file version, and the verifier checks the committed bytes against that SHA-1.",
+  "note": "Recorded provenance for the third-party font files, their licences and the post cover images committed to this repository, checked by scripts/verify-provenance.mjs. Owner-created assets (the headshot, the favicon) have no upstream to pin and are not recorded here. This is a LOCK, not a live upstream check: it proves each committed file still hashes to the value that was reviewed, so an asset cannot be swapped without a visible edit here. The upstream relationship itself was established by hand at review time. The retrieval URL is deliberately NOT stored; it is derived from repository + commit + path so the record cannot contradict itself. The commit is pinned and must be a full SHA, because a branch can be rewritten and would then no longer return the reviewed artifact. Cover images come from Wikimedia Commons, which is not a git repository: they are pinned by the Commons file title and the SHA-1 Commons publishes for that file version, and the verifier checks the committed bytes against that SHA-1. A crop made from such a file is recorded with a `derivation`: its SHA-1 then names the source, and its own sha256 locks the crop.",
   "assets": [
     {
       "file": "scripts/GreatVibes.ttf",
@@ -91,6 +91,19 @@
       "licence": "Public domain (Wikimedia Commons: faithful reproduction of a 1567 two-dimensional work)",
       "reviewed": "2026-12-31",
       "why": "Cover image and link preview card for the post hyper-optimizing. Pieter Bruegel the Elder, The Land of Cockaigne (1567), Alte Pinakothek, Munich. This Web Gallery of Art scan is used rather than the museum's own download, which is CC BY-SA 4.0, or a GFDL scan on Commons. Licence read from the Commons API on 2026-12-31 (LicenseShortName: Public domain, Copyrighted: False)."
+    },
+    {
+      "file": "public/images/bruegel-land-of-cockaigne-1567-card.jpg",
+      "sha256": "8cf1a6d8b7d41ef405f613f486fafa8f1c049fec958391143f87a4bd8eb6d7db",
+      "bytes": 318610,
+      "upstream": {
+        "commons": "File:Pieter_Bruegel_the_Elder_-_The_Land_of_Cockaigne_-_WGA3507.jpg",
+        "sha1": "e5e9cc684ed00f2a935027f6a89a77553e30bc1e"
+      },
+      "derivation": "A 1200x630 crop of the Commons file, the link preview card for the post hyper-optimizing. Produced once, offline, with macOS sips 316 on macOS 27.3.1: `sips --resampleWidth 1200 <source> --out scaled.jpg`, then `sips --cropToHeightWidth 630 1200 --cropOffset 60 0 -s format jpeg -s formatOptions 88 scaled.jpg --out card.jpg`. The offset keeps the table of food and the three figures in frame. A different sips version may not reproduce these bytes; the sha256 locks the reviewed output.",
+      "licence": "Public domain (Wikimedia Commons: faithful reproduction of a 1567 two-dimensional work)",
+      "reviewed": "2026-12-31",
+      "why": "Link preview card for the post hyper-optimizing, cropped ahead of time so the card is a small, reviewable file rather than an image drawn at build time."
     }
   ]
 }

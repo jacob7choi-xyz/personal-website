@@ -126,8 +126,11 @@ for (const [i, a] of doc.assets.entries()) {
     );
   }
   /* A Commons pin is only worth something if the committed bytes are the
-     version Commons published, so compare against its SHA-1 as well as ours. */
-  if (kind === "commons") {
+     version Commons published, so compare against its SHA-1 as well as ours.
+     A derived asset (a crop made from that file) has different bytes by
+     design: its upstream SHA-1 names the source, and the sha256 above locks
+     the derived file itself. */
+  if (kind === "commons" && a.derivation === undefined) {
     const sha1 = createHash("sha1").update(buf).digest("hex");
     if (sha1 !== up.sha1) {
       fail(`${a.file} does not match the Commons file version\n    recorded sha1: ${up.sha1}\n    actual sha1:   ${sha1}`);
