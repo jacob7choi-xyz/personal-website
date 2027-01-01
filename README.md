@@ -28,7 +28,7 @@ Six numbered sections after the hero. No slideshow, no dashboard, no filler.
 - **Two voices in the type**: Geist and Geist Mono, one family, for the name, body text, labels and metadata; Fraunces serif for the title line, the motto and item titles
 - **An audio waveform** as the connective motif, a deterministic sum of sines drawn once on load
 - **A self drawing cursive signature** as the footer copyright mark
-- **Seasonal weather in the margins**, following the calendar in Maine: snow in winter, cherry blossom petals in spring, fireflies in summer, falling maple and oval leaves in autumn. Drawn on a canvas behind the page, only where the side margins are at least 120px wide, and never behind text or images. Its drawing code is a separate chunk, fetched once the browser is idle. In `next dev`, `?season=winter|spring|summer|autumn` previews a season
+- **Seasonal weather in the margins**, following the calendar in Maine, each season starting at midnight on the day of its equinox or solstice: snow in winter, cherry blossom petals in spring, fireflies in summer, falling maple and oval leaves in autumn. Drawn on a canvas behind the page, only where the side margins are at least 120px wide, and never behind text or images. Its drawing code is a separate chunk, fetched once the browser is idle. In `next dev`, `?season=winter|spring|summer|autumn` previews a season
 
 Design tokens are CSS custom properties in `src/app/globals.css`. Tailwind handles layout, not color.
 
@@ -157,8 +157,8 @@ src/
 │   ├── annotated-text.ts       # Compiles bio prose plus annotations into typed segments
 │   ├── annotated-text.test.ts  # Direct tests for that compiler
 │   ├── heading-id.ts           # Section ids for post headings, shared by rendering and validation
-│   ├── seasons.ts              # The season for a date, by month, in Maine
-│   ├── seasons.test.ts         # Direct tests for it, including midnight in Maine versus UTC
+│   ├── seasons.ts              # The season for a date in Maine, from the US Naval Observatory's equinox and solstice days
+│   ├── seasons.test.ts         # Direct tests for it: every boundary through 2041, midnight in Maine versus UTC
 │   ├── weather.ts              # The four looks and the draw loop, kept to the margins
 │   ├── weather.test.ts         # Direct tests for the margin geometry
 │   └── sweep.ts                # The iridescent gradient stops, shared by every TS renderer

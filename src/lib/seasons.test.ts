@@ -1,9 +1,11 @@
 /**
  * Tests for the season the backdrop shows.
  *
- * The season follows the calendar in Maine, not the visitor's own clock or the
- * UTC date, so the boundaries are checked on both sides of midnight in
- * America/New_York, where the UTC date has already changed.
+ * Each season starts at midnight in Maine on the day of its equinox or
+ * solstice. The expected days below are the US Naval Observatory's, for
+ * America/New_York with daylight saving (aa.usno.navy.mil/api/seasons, read
+ * 2027-01-01). Every boundary is checked on both sides of midnight in Maine,
+ * where the UTC date has already changed.
  *
  * Same approach as the other tests here: no framework, run by tsx.
  *
@@ -23,32 +25,75 @@ function check(what: string, ok: boolean, detail = "") {
   }
 }
 
-function expectSeason(iso: string, want: Season, why: string) {
-  const got = seasonOn(new Date(iso));
-  check(`${iso} is ${want} (${why})`, got === want, `got ${got}`);
+function expectSeason(date: Date, want: Season, why: string) {
+  const got = seasonOn(date);
+  check(`${date.toISOString()} is ${want} (${why})`, got === want, `got ${got}`);
 }
 
-console.log("seasonOn: months");
-expectSeason("2027-01-01T17:00:00Z", "winter", "January");
-expectSeason("2027-02-28T17:00:00Z", "winter", "last day of February");
-expectSeason("2028-02-29T17:00:00Z", "winter", "leap day");
-expectSeason("2027-03-01T17:00:00Z", "spring", "first day of March");
-expectSeason("2027-05-31T16:00:00Z", "spring", "last day of May");
-expectSeason("2027-06-01T16:00:00Z", "summer", "first day of June");
-expectSeason("2027-08-31T16:00:00Z", "summer", "last day of August");
-expectSeason("2027-09-01T16:00:00Z", "autumn", "first day of September");
-expectSeason("2027-11-30T17:00:00Z", "autumn", "last day of November");
-expectSeason("2027-12-01T17:00:00Z", "winter", "first day of December");
-expectSeason("2027-12-31T17:00:00Z", "winter", "last day of the year");
+type MonthDay = readonly [month: number, day: number];
 
-console.log("seasonOn: midnight in Maine, not in UTC");
-// EST (UTC-5) in winter, EDT (UTC-4) in summer.
-expectSeason("2027-03-01T04:59:59Z", "winter", "still Feb 28, 23:59 EST");
-expectSeason("2027-03-01T05:00:00Z", "spring", "Mar 1, 00:00 EST");
-expectSeason("2027-09-01T03:59:59Z", "summer", "still Aug 31, 23:59 EDT");
-expectSeason("2027-09-01T04:00:00Z", "autumn", "Sep 1, 00:00 EDT");
-expectSeason("2027-12-01T04:59:59Z", "autumn", "still Nov 30, 23:59 EST");
-expectSeason("2027-12-01T05:00:00Z", "winter", "Dec 1, 00:00 EST");
+/* First day of spring, summer, autumn and winter. */
+const OBSERVATORY: readonly (readonly [number, readonly [MonthDay, MonthDay, MonthDay, MonthDay]])[] = [
+  [2027, [[3, 20], [6, 21], [9, 23], [12, 21]]],
+  [2028, [[3, 19], [6, 20], [9, 22], [12, 21]]],
+  [2029, [[3, 20], [6, 20], [9, 22], [12, 21]]],
+  [2030, [[3, 20], [6, 21], [9, 22], [12, 21]]],
+  [2031, [[3, 20], [6, 21], [9, 23], [12, 21]]],
+  [2032, [[3, 19], [6, 20], [9, 22], [12, 21]]],
+  [2033, [[3, 20], [6, 20], [9, 22], [12, 21]]],
+  [2034, [[3, 20], [6, 21], [9, 22], [12, 21]]],
+  [2035, [[3, 20], [6, 21], [9, 23], [12, 21]]],
+  [2036, [[3, 19], [6, 20], [9, 22], [12, 21]]],
+  [2037, [[3, 20], [6, 20], [9, 22], [12, 21]]],
+  [2038, [[3, 20], [6, 21], [9, 22], [12, 21]]],
+  [2039, [[3, 20], [6, 21], [9, 22], [12, 21]]],
+  [2040, [[3, 19], [6, 20], [9, 22], [12, 21]]],
+  [2041, [[3, 20], [6, 20], [9, 22], [12, 21]]],
+];
+
+/* Outside the Observatory's years the seasons start on the usual days. */
+const USUAL: readonly [MonthDay, MonthDay, MonthDay, MonthDay] = [[3, 20], [6, 21], [9, 22], [12, 21]];
+
+const BEFORE: readonly Season[] = ["winter", "spring", "summer", "autumn"];
+const AFTER: readonly Season[] = ["spring", "summer", "autumn", "winter"];
+
+const WALL_CLOCK_IN_MAINE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric", month: "numeric", day: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+
+/* 00:00 in Maine: 04:00 UTC under EDT or 05:00 UTC under EST, whichever the
+   time zone database shows as midnight that day. */
+function midnightInMaine(year: number, [month, day]: MonthDay): Date {
+  const want = `${month}/${day}/${year}, 00:00:00`;
+  for (const utcHour of [4, 5]) {
+    const at = new Date(Date.UTC(year, month - 1, day, utcHour));
+    if (WALL_CLOCK_IN_MAINE.format(at) === want) return at;
+  }
+  throw new Error(`test helper: no midnight found in Maine for ${want}`);
+}
+
+function expectBoundaries(year: number, starts: readonly MonthDay[], source: string) {
+  starts.forEach((start, i) => {
+    const at = midnightInMaine(year, start);
+    const day = `${start[0]}/${start[1]}/${year}`;
+    expectSeason(new Date(at.getTime() - 1000), BEFORE[i], `23:59:59 the night before ${day}, ${source}`);
+    expectSeason(at, AFTER[i], `00:00 on ${day}, ${source}`);
+  });
+}
+
+console.log("seasonOn: the Observatory's days");
+for (const [year, starts] of OBSERVATORY) expectBoundaries(year, starts, "Observatory");
+
+console.log("seasonOn: the turn of the year stays winter");
+expectSeason(midnightInMaine(2027, [12, 31]), "winter", "New Year's Eve");
+expectSeason(midnightInMaine(2028, [1, 1]), "winter", "New Year's Day");
+expectSeason(new Date("2028-02-29T17:00:00Z"), "winter", "leap day");
+
+console.log("seasonOn: outside the Observatory's years");
+expectBoundaries(2026, USUAL, "usual days");
+expectBoundaries(2042, USUAL, "usual days");
 
 console.log("parseSeason");
 for (const s of SEASONS) check(`accepts ${s}`, parseSeason(s) === s, String(parseSeason(s)));
