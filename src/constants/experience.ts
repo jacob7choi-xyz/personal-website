@@ -154,7 +154,7 @@ export const projects = [
     id: 1,
     title: "HarmonyRestorer",
     description:
-      "Audio restoration built on a from-scratch 1D Operational GAN (Ince et al. 2022), trained on 146K noisy/clean pairs and deployed from CI after review. 2,730 tests.",
+      "Audio restoration built on a from-scratch 1D Operational GAN (Ince et al. 2022), trained on 146K noisy/clean pairs and deployed from CI after review. 3,245 tests.",
     tech: "PyTorch, FastAPI, React + TypeScript, AWS Lambda, Docker",
     link: "https://github.com/jacob7choi-xyz/harmonyrestorer-v1",
   },
