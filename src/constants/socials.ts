@@ -64,12 +64,12 @@ export const socialLinks = [
         ],
       }),
       focus: defineAnnotatedProse({
-        text: "Prior research at USC's Institute for Creative Technologies and a Turing study with Microsoft Research. Founder of TuneTales (AI music storytelling) and creator of HarmonyRestorer (AI audio restoration with a custom OpGAN).",
+        text: "Prior research at USC's Institute for Creative Technologies and a Turing study with Microsoft Research. Founder of TuneTales (AI music storytelling) and creator of HarmonyRestorer (AI audio restoration with a custom OpGAN, based on Ince et al.).",
         annotations: [
           { kind: "link", phrase: "Turing study", href: "https://drive.google.com/file/d/1F9lYxAleIydY2zrBPGXKbcYojcdidbvQ/view?usp=sharing" },
           { kind: "link", phrase: "TuneTales", href: "https://github.com/jacob7choi-xyz/tunetales-v1" },
           { kind: "link", phrase: "HarmonyRestorer", href: "https://github.com/jacob7choi-xyz/harmonyrestorer-v1" },
-          { kind: "link", phrase: "custom OpGAN", href: "https://arxiv.org/abs/2212.14618" },
+          { kind: "link", phrase: "Ince et al.", href: "https://arxiv.org/abs/2212.14618" },
         ],
       }),
     },
