@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import SeasonalBackdrop from "@/components/Global/SeasonalBackdrop";
 import SiteHeader from "@/components/Global/SiteHeader";
@@ -27,15 +27,6 @@ export const metadata: Metadata = {
     siteName: "Jacob J. Choi",
     type: "website",
   },
-};
-
-// viewport-fit=cover lets the page background fill the strip beside the camera
-// cutout on a phone held sideways, which the browser otherwise paints itself
-// (a light band on an iPhone in Chrome). Content is kept clear of the cutout by
-// the safe-area padding on body in globals.css. Width and initial scale keep
-// Next's defaults.
-export const viewport: Viewport = {
-  viewportFit: "cover",
 };
 
 // The animated end state, forced. One string for both uses below so the two

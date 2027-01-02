@@ -67,11 +67,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  /* Keeps content clear of the camera cutout once viewport-fit=cover (layout.tsx)
-     lets the page reach it. The side insets are 0 unless a cutout sits at the
-     side of the screen, so other screens are unaffected. */
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
   /* faint iridescent vignette for depth */
   background-image: radial-gradient(120% 90% at 50% -10%, rgba(84, 224, 156, 0.05) 0%, transparent 55%),
                     radial-gradient(90% 80% at 100% 105%, rgba(54, 197, 230, 0.045) 0%, transparent 50%);
