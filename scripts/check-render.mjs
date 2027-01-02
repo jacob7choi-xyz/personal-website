@@ -47,7 +47,10 @@ const CHROME_START_TIMEOUT_MS = 60_000;
    one line. "print" emulates print media on an unscrolled page, where blocks
    below the fold are still at their opacity-0 starting state. Before the
    2026-10-17 fix, Chrome's print to PDF of such a page left every section
-   after the hero blank. */
+   after the hero blank. The two short cases are a phone held sideways: wide
+   enough for the md layout but only 330 to 370px tall once the browser bar
+   is drawn, so the name and the title line under it must fit on the first
+   screen. */
 const CASES = [
   { motion: "reduce", width: 320 },
   { motion: "reduce", width: 390 },
@@ -56,6 +59,8 @@ const CASES = [
   { motion: "nojs", width: 1440 },
   { motion: "no-preference", width: 1440 },
   { motion: "print", width: 1440 },
+  { motion: "reduce", width: 844, height: 330, phone: true },
+  { motion: "reduce", width: 932, height: 370, phone: true },
 ];
 
 /* Console lines that are expected locally and are not defects. Speed Insights
@@ -329,14 +334,20 @@ async function countNavLandmarks(page) {
   return (res.result?.nodes ?? []).filter((n) => !n.ignored && n.role?.value === "navigation").length;
 }
 
-async function runCase(devtoolsPort, { motion, width }) {
-  const label = `${motion} @ ${width}px`;
+async function runCase(devtoolsPort, { motion, width, height = 900, phone = width < 500 }) {
+  const label = height === 900 ? `${motion} @ ${width}px` : `${motion} @ ${width}x${height}px`;
   const page = await openPage(devtoolsPort);
   const noJs = motion === "nojs";
   const print = motion === "print";
   await page.send("Runtime.enable");
   await page.send("Page.enable");
-  await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 });
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: phone,
+    ...(phone && width > height ? { screenOrientation: { type: "landscapePrimary", angle: 90 } } : {}),
+  });
   if (noJs) await page.send("Emulation.setScriptExecutionDisabled", { value: true });
   await page.send("Emulation.setEmulatedMedia", {
     media: print ? "print" : "",
@@ -359,6 +370,12 @@ async function runCase(devtoolsPort, { motion, width }) {
   }
   const r = await page.evaluate(PROBE);
   r.overflowX = await page.evaluate(`(${OVERFLOW_FN})(${width})`);
+  if (height < 500) {
+    r.firstScreen = await page.evaluate(`(() => {
+      const bottom = (s) => { const el = document.querySelector(s); return el ? Math.round(el.getBoundingClientRect().bottom) : null; };
+      return { name: bottom("main > header h1"), title: bottom("main > header h1 + p"), screen: innerHeight };
+    })()`);
+  }
   /* The phone menu, opened: its panel hangs over the page, so it can only be
      checked for overflow while open. Opened by setting the attribute, which is
      what a tap does to a <details>, and works with page scripts off. */
@@ -401,6 +418,11 @@ async function runCase(devtoolsPort, { motion, width }) {
      the component must turn the transitions off. */
   if (motion === "reduce" && !r.sigInstant) problems.push("signature still transitions under reduced motion");
   if (r.wrapped.length) problems.push(`wraps onto a second line: ${JSON.stringify(r.wrapped)}`);
+  if (r.firstScreen) {
+    const { name, title, screen } = r.firstScreen;
+    if (name === null || title === null || name > screen || title > screen)
+      problems.push(`name and title line not on the first screen: ${JSON.stringify(r.firstScreen)}`);
+  }
   if (r.overflowX.length) problems.push(`content past the right edge: ${JSON.stringify(r.overflowX)}`);
   if (r.navLinks === 0) problems.push("no site bar links found");
   if (r.navMissing.length) problems.push(`site bar links point at ids not on the page: ${JSON.stringify(r.navMissing)}`);

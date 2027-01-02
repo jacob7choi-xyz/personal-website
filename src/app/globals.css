@@ -18,6 +18,11 @@
 @source "../mdx-components.tsx";
 @source "../content";
 
+/* A phone held sideways: past the md width, but only about 300 to 400px of
+   height once the browser bar is drawn, so the md hero (240px photo, 96px
+   name) pushed the name below the first screen. Used only on the hero. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 31.25rem));
+
 :root {
   /* Two voices, two colors. Iridescent, Off-White "Menta" swoosh inspired */
   --violet: #45DD9E;       /* the musician / human (iridescent green) */

@@ -314,7 +314,7 @@ function Page({ initialYear }: { initialYear: number }) {
 
   return (
     <>
-      <main className="mx-auto max-w-3xl px-6 md:px-8 pt-12 md:pt-16">
+      <main className="mx-auto max-w-3xl px-6 md:px-8 pt-12 md:pt-16 short:pt-6">
         {/* ---------------------------------------------------------- Hero */}
         <header id="about" className="scroll-mt-8">
           <m.div
@@ -323,7 +323,7 @@ function Page({ initialYear }: { initialYear: number }) {
             transition={reduce ? INSTANT : { duration: 0.6, ease: [0.22, 0.61, 0.36, 1] }}
           >
             <div
-              className="mb-8 inline-block rounded-2xl p-[2px]"
+              className="mb-8 short:mb-5 inline-block rounded-2xl p-[2px]"
               style={{
                 background: `linear-gradient(140deg, ${SWEEP.coral}, ${SWEEP.green} 45%, ${SWEEP.blue})`,
                 boxShadow: "0 10px 44px rgba(60, 180, 140, 0.28)",
@@ -337,13 +337,14 @@ function Page({ initialYear }: { initialYear: number }) {
                 priority
                 /* MUST match the rendered width below. `width`/`height` describe the
                    SOURCE and only fix the aspect ratio; they say nothing about display
-                   size. Without `sizes`, Next cannot know this fills a 210-240px slot,
+                   size. Without `sizes`, Next cannot know this fills a 150-240px slot,
                    so it emitted a single-candidate srcset at w=3840 and every visitor
                    downloaded a 3840px image for it. Keep the two in step: change the
                    Tailwind widths and this has to change with them. 48rem is the
-                   Tailwind `md` breakpoint, in the same unit it is defined in. */
-                sizes="(min-width: 48rem) 240px, 210px"
-                className="rounded-[14px] block h-auto w-[210px] md:w-[240px]"
+                   Tailwind `md` breakpoint, in the same unit it is defined in, and the
+                   first condition is the `short` variant from globals.css. */
+                sizes="(orientation: landscape) and (max-height: 31.25rem) 150px, (min-width: 48rem) 240px, 210px"
+                className="rounded-[14px] block h-auto w-[210px] md:w-[240px] short:w-[150px]"
               />
             </div>
 
@@ -356,15 +357,16 @@ function Page({ initialYear }: { initialYear: number }) {
                 (measured), so a fixed 60px needs a 397px viewport and wrapped on a
                 390px phone. The 3rem is the two px-6 gutters of <main>; dividing
                 by 6 instead of 5.81 leaves about 3% to spare. Capped at the
-                previous 3.75rem (text-6xl). */}
+                previous 3.75rem (text-6xl). On a short landscape screen it stays
+                at that 3.75rem even past md, so it fits on the first screen. */}
             <h1
-              className="name-gradient font-medium text-[length:min(3.75rem,calc((100vw_-_3rem)/6))] md:text-8xl leading-[0.95] md:leading-none"
+              className="name-gradient font-medium text-[length:min(3.75rem,calc((100vw_-_3rem)/6))] md:text-8xl leading-[0.95] md:leading-none short:text-[3.75rem] short:leading-[0.95]"
               style={{ letterSpacing: "-0.04em" }}
             >
               Jacob J. Choi
             </h1>
 
-            <p className="serif text-xl md:text-2xl mt-5">
+            <p className="serif text-xl md:text-2xl mt-5 short:mt-3">
               <span style={{ color: "var(--cyan)" }}>AI Engineer</span>
               <span className="mono text-base mx-3" style={{ color: "var(--text-tertiary)" }}>
                 ×
@@ -373,7 +375,7 @@ function Page({ initialYear }: { initialYear: number }) {
             </p>
 
             <p
-              className="serif italic text-lg mt-5"
+              className="serif italic text-lg mt-5 short:mt-3"
               style={{ color: "var(--text-secondary)" }}
             >
               {personalInfo.status}
